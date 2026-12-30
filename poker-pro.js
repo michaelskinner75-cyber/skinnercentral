@@ -3,11 +3,25 @@ const playerId=localStorage.getItem('skinnersPlayerId')||crypto.randomUUID();
 localStorage.setItem('skinnersPlayerId',playerId);
 const $=id=>document.getElementById(id);
 let room='',state={},host=false,pollTimer=null,botActionKey='',timerInterval=null,lastSpoken='',timeoutKey='';
+let localTable=false,localSnapshot=null,pollBusy=false;
 let voiceOn=localStorage.getItem('pokerVoice')!=='off';
 const clean=s=>(s||'Player').trim().replace(/[<>]/g,'').slice(0,18)||'Player';
-const getRoom=async code=>{const r=await fetch(`${API}/${code}.json`);return r.json()};
-const patchRoom=async data=>fetch(`${API}/${room}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-const putRoom=async(data,code=room)=>fetch(`${API}/${code}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+async function requestRoom(path,options){
+  const response=await fetch(`${API}/${path}.json`,options);
+  if(response.status===401||response.status===403)throw Error('Online multiplayer is unavailable: the server denied access. You can still play against the computer.');
+  if(!response.ok)throw Error('Could not reach the online table. Please try again.');
+  return response.json();
+}
+const jsonWrite=(method,data)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+const getRoom=async code=>localTable?structuredClone(localSnapshot):requestRoom(code);
+const patchRoom=async data=>{
+  if(localTable){localSnapshot={...localSnapshot,...structuredClone(data)};state=structuredClone(localSnapshot);render();return;}
+  return requestRoom(room,jsonWrite('PATCH',data));
+};
+const putRoom=async(data,code=room)=>{
+  if(localTable){localSnapshot=structuredClone(data);return;}
+  return requestRoom(code,jsonWrite('PUT',data));
+};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const makeDeck=()=>shuffle(['♠','♥','♦','♣'].flatMap(s=>['2','3','4','5','6','7','8','9','10','J','Q','K','A'].map(r=>r+s)));
 const rank=c=>c.slice(0,-1),suit=c=>c.slice(-1),red=c=>/[♥♦]/.test(c);
@@ -19,8 +33,23 @@ function players(){return Object.entries(state.players||{}).filter(([,p])=>p.con
 function nextSeat(after,list){const seats=list.map(([,p])=>p.seat).sort((a,b)=>a-b);return seats.find(x=>x>after)??seats[0]}
 function actionClass(action=''){const a=action.toLowerCase();return a.startsWith('fold')?'fold':a.startsWith('call')?'call':a.startsWith('check')?'check':a.startsWith('all')?'allin':a.startsWith('raise')?'raise':''}
 function handScore(cards){const v={'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,J:11,Q:12,K:13,A:14},combos=[];if(cards.length<5)return[0,Math.max(...cards.map(x=>v[rank(x)]),0),'High card'];for(let a=0;a<cards.length-4;a++)for(let b=a+1;b<cards.length-3;b++)for(let c=b+1;c<cards.length-2;c++)for(let d=c+1;d<cards.length-1;d++)for(let e=d+1;e<cards.length;e++)combos.push([cards[a],cards[b],cards[c],cards[d],cards[e]]);let best=[0,0,'High card'];for(const hand of combos){const vals=hand.map(x=>v[rank(x)]).sort((a,b)=>b-a),counts={};vals.forEach(x=>counts[x]=(counts[x]||0)+1);const groups=Object.entries(counts).map(([x,n])=>[+x,n]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]),flush=hand.every(x=>suit(x)===suit(hand[0])),u=[...new Set(vals)].sort((a,b)=>a-b);if(u.includes(14))u.unshift(1);let st=0;for(let i=0;i<=u.length-5;i++)if(u[i+4]-u[i]===4)st=Math.max(st,u[i+4]);const s=flush&&st?[8,st,'Straight flush']:groups[0][1]===4?[7,groups[0][0],'Four of a kind']:groups[0][1]===3&&groups[1]?.[1]===2?[6,groups[0][0],'Full house']:flush?[5,vals[0],'Flush']:st?[4,st,'Straight']:groups[0][1]===3?[3,groups[0][0],'Three of a kind']:groups[0][1]===2&&groups[1]?.[1]===2?[2,Math.max(groups[0][0],groups[1][0]),'Two pair']:groups[0][1]===2?[1,groups[0][0],'One pair']:[0,vals[0],'High card'];if(s[0]>best[0]||s[0]===best[0]&&s[1]>best[1])best=s}return best}
-async function enter(create,single=false){$('setupStatus').textContent='Connecting…';try{const name=clean($('name').value);if(create){room=await reserve();host=true;const chips=+$('startingChips').value,ps={[playerId]:{name,seat:0,chips,connected:true,bot:false}};if(single){const names=['Lucky Lucy','Poker Pete','Bluffing Bob','River Rita','All-In Alan'],count=Math.min(5,Math.max(1,+$('botCount').value));for(let i=0;i<count;i++)ps[`bot-${i+1}`]={name:names[i],seat:i+1,chips,connected:true,bot:true}}await putRoom({hostId:playerId,phase:'lobby',mode:single?'single':'multiplayer',startingChips:chips,smallBlind:10,bigBlind:20,dealerSeat:0,handNo:0,players:ps})}else{room=$('codeInput').value.trim();if(!/^\d{4}$/.test(room))throw Error('Enter a valid four-digit code.');const current=await getRoom(room);if(!current)throw Error('Room not found.');if(current.mode==='single')throw Error('That is a single-player table.');const existing=Object.values(current.players||{}).filter(p=>p.connected!==false);if(existing.length>=6)throw Error('This table is full.');host=current.hostId===playerId;const used=new Set(existing.map(p=>p.seat));let seat=0;while(used.has(seat))seat++;await fetch(`${API}/${room}/players/${playerId}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,seat,chips:current.startingChips||1000,connected:true,bot:false})})}$('setup').classList.add('hidden');startPolling()}catch(e){$('setupStatus').textContent=e.message||'Could not connect.'}}
-function startPolling(){clearInterval(pollTimer);const read=async()=>{const data=await getRoom(room);if(data){state=data;host=state.hostId===playerId;render()}};read();pollTimer=setInterval(read,700)}
+async function enter(create,single=false){$('setupStatus').textContent='Connecting…';try{localTable=!!(create&&single);localSnapshot=null;const name=clean($('name').value);if(create){room=localTable?'LOCAL':await reserve();host=true;const chips=+$('startingChips').value,ps={[playerId]:{name,seat:0,chips,connected:true,bot:false}};if(single){const names=['Lucky Lucy','Poker Pete','Bluffing Bob','River Rita','All-In Alan'],count=Math.min(5,Math.max(1,+$('botCount').value));for(let i=0;i<count;i++)ps[`bot-${i+1}`]={name:names[i],seat:i+1,chips,connected:true,bot:true}}await putRoom({hostId:playerId,phase:'lobby',mode:single?'single':'multiplayer',startingChips:chips,smallBlind:10,bigBlind:20,dealerSeat:0,handNo:0,players:ps})}else{room=$('codeInput').value.trim();if(!/^\d{4}$/.test(room))throw Error('Enter a valid four-digit code.');const current=await getRoom(room);if(!current)throw Error('Room not found.');if(current.mode==='single')throw Error('That is a single-player table.');const existing=Object.values(current.players||{}).filter(p=>p.connected!==false);if(existing.length>=6)throw Error('This table is full.');host=current.hostId===playerId;const used=new Set(existing.map(p=>p.seat));let seat=0;while(used.has(seat))seat++;await requestRoom(`${room}/players/${playerId}`,jsonWrite('PUT',{name,seat,chips:current.startingChips||1000,connected:true,bot:false}))}$('setup').classList.add('hidden');startPolling()}catch(e){$('setupStatus').textContent=e.message||'Could not connect.'}}
+function startPolling(){
+  clearInterval(pollTimer);
+  const read=async()=>{
+    if(pollBusy)return;
+    pollBusy=true;
+    try{
+      const data=await getRoom(room);
+      if(data){state=data;host=state.hostId===playerId;render()}
+    }catch(error){
+      $('setupStatus').textContent=error.message||'Could not connect to the table.';
+      $('status').textContent=$('setupStatus').textContent;
+      if(!state.phase){clearInterval(pollTimer);$('setup').classList.remove('hidden')}
+    }finally{pollBusy=false}
+  };
+  read();if(!localTable)pollTimer=setInterval(read,700);
+}
 async function dealHand(){if(!host)return;const ps=players().filter(([,p])=>p.chips>0);if(ps.length<2)return alert('At least two players need chips.');let d=makeDeck(),dealer=state.handNo?nextSeat(state.dealerSeat||0,ps):ps[0][1].seat,sb=nextSeat(dealer,ps),bb=nextSeat(sb,ps),updated={...state.players},pot=0;for(const[pid,p]of ps){const blind=p.seat===sb?state.smallBlind:p.seat===bb?state.bigBlind:0,paid=Math.min(p.chips,blind);updated[pid]={...p,hand:[d.pop(),d.pop()],folded:false,allIn:p.chips===paid,roundBet:paid,totalBet:paid,lastAction:paid?`Blind ${paid}`:'',acted:false,chips:p.chips-paid};pot+=paid}botActionKey='';timeoutKey='';await patchRoom({phase:'playing',stage:0,handNo:(state.handNo||0)+1,dealerSeat:dealer,smallBlindSeat:sb,bigBlindSeat:bb,turnSeat:nextSeat(bb,ps),turnStartedAt:Date.now(),currentBet:state.bigBlind,pot,deck:d,community:[],players:updated,message:'Cards dealt. First player to act.'})}
 async function act(type,actorId=playerId,raiseTarget=null){const me=state.players?.[actorId];if(!me||me.seat!==state.turnSeat||me.folded||me.allIn)return;let call=Math.max(0,(state.currentBet||0)-(me.roundBet||0)),pay=0,currentBet=state.currentBet||0,label='';if(type==='fold')return continueAfter(actorId,{...me,folded:true,acted:true,lastAction:'Fold'},0,currentBet);if(type==='call'){pay=Math.min(me.chips,call);label=call?`Called ${pay}`:'Checked'}else{const target=Math.max(currentBet+(state.bigBlind||20),raiseTarget??+$('raiseSlider').value);pay=Math.min(me.chips,target-(me.roundBet||0));currentBet=Math.max(currentBet,(me.roundBet||0)+pay);label=pay===me.chips?`All in for ${currentBet}`:`Raised to ${currentBet}`}await continueAfter(actorId,{...me,chips:me.chips-pay,roundBet:(me.roundBet||0)+pay,totalBet:(me.totalBet||0)+pay,allIn:me.chips===pay,acted:true,lastAction:label},pay,currentBet);$('raiseDrawer')?.classList.add('hidden')}
 async function continueAfter(actorId,me,pay,currentBet){const updated={...state.players,[actorId]:me},live=Object.entries(updated).filter(([,p])=>p.connected!==false&&!p.folded&&p.chips+(p.roundBet||0)>0);const actionMessage=`${me.name} ${me.lastAction.toLowerCase()}`;if(live.length===1)return award(live[0][0],updated,'Everyone else folded',(state.pot||0)+pay);const eligible=live.filter(([,p])=>!p.allIn),settled=eligible.length===0||eligible.every(([,p])=>p.acted&&(p.roundBet||0)===currentBet);if(settled)return advance(updated,(state.pot||0)+pay,actionMessage);let turn=state.turnSeat;for(let i=0;i<6;i++){turn=nextSeat(turn,live);const n=live.find(([,p])=>p.seat===turn)?.[1];if(n&&!n.folded&&!n.allIn)break}timeoutKey='';await patchRoom({players:updated,pot:(state.pot||0)+pay,currentBet,turnSeat:turn,turnStartedAt:Date.now(),message:actionMessage})}
