@@ -23,7 +23,7 @@
 <button id="single" class="btn primary">🤖 Single Player</button>
 <div class="divider">or multiplayer</div>
 <button id="create" class="btn">Create Multiplayer Game</button>
-<div class="join-row"><input id="codeInput" maxlength="4" inputmode="numeric" placeholder="Room code"><button id="join" class="btn">Join</button></div>
+<div class="join-row"><input id="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="e.g. A8GH2M"><button id="join" class="btn">Join</button></div>
 <p id="setupStatus" class="status"></p>
 </section>
 <section id="lobby" class="panel hidden"><small id="roomLabel">ROOM CODE</small><div id="roomCode" class="room-code">----</div><p id="lobbyText">Waiting for another captain…</p><div id="playersList" class="players-list"></div><button id="copyCode" class="btn">Copy Code</button></section>
@@ -58,7 +58,7 @@
 const nativeSetInterval=window.setInterval.bind(window);
 window.setInterval=(fn,delay,...args)=>nativeSetInterval(()=>{if(!document.hidden)fn()},Math.max(delay||0,1800),...args);
 </script>
-<script src="battleships.js?v=20260731-8"></script>
+<script src="room-store.js?v=20261231-rooms3"></script><script src="battleships.js?v=20261231-rooms3"></script>
 <script src="battleships-simple-move.js?v=20260731-8"></script>
 </body>
 </html>

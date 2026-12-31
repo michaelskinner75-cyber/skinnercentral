@@ -1,9 +1,9 @@
-import { getApps } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
-import { getDatabase, ref, onValue, update, remove } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
+import { getApps } from './room-database.js?v=20261231-rooms3';
+import { getDatabase, ref, update, remove } from './room-database.js?v=20261231-rooms3';
 
 const $=id=>document.getElementById(id);
 const myId=()=>localStorage.getItem('skinnersPlayerId');
-let db=null,roomCode='',roomUnsub=null,currentRoom=null,handledFinish='',starting=false;
+let db=null,roomCode='',currentRoom=null,handledFinish='',starting=false;
 
 const style=document.createElement('style');
 style.textContent=`
@@ -51,7 +51,7 @@ function updateReady(room){
   $('rematchStatus').textContent=`${ready} of ${humans.length} players ready`;
   panel.classList.toggle('hidden',!room.rematchReady?.[id]||room.phase!=='finished');
   const me=room.players?.[id];
-  if(me?.creator&&humans.length&&ready===humans.length&&!starting){
+  if(room.phase==='finished'&&me?.creator&&humans.length&&ready===humans.length&&!starting){
     starting=true;
     remove(ref(db,`rooms/${roomCode}/rematchReady`)).finally(()=>{
       setTimeout(()=>{
@@ -88,11 +88,6 @@ async function chooseNo(){
 $('rematchYes').onclick=chooseYes;
 $('rematchNo').onclick=chooseNo;
 
-function detectRoomCode(){
-  const candidates=[$('gameRoomCode')?.textContent,$('roomCodeDisplay')?.textContent];
-  return candidates.find(code=>/^\d{4}$/.test((code||'').trim()))?.trim()||'';
-}
-
 function processRoom(room){
   currentRoom=room;
   updateReady(room);
@@ -109,19 +104,14 @@ function processRoom(room){
   }
 }
 
-function connect(){
-  const code=detectRoomCode();
-  if(!code||code===roomCode||!getApps().length)return;
-  roomCode=code;
-  db=getDatabase(getApps()[0]);
-  roomUnsub?.();
-  roomUnsub=onValue(ref(db,`rooms/${roomCode}`),snap=>{
-    if(snap.exists())processRoom(snap.val());
-  });
-}
-
+document.addEventListener('bingo:room',e=>{
+ const detail=e.detail;
+ if(!detail?.room||!/^[A-HJ-NP-Z2-9]{6}$/.test(detail.code)||!getApps().length)return;
+ roomCode=detail.code;
+ db=getDatabase(getApps()[0]);
+ processRoom(detail.room);
+});
 function fallbackCheck(){
-  connect();
   if(!currentRoom)return;
   if(currentRoom.phase!=='finished'||!currentRoom.finished){
     handledFinish='';
@@ -134,4 +124,3 @@ function fallbackCheck(){
 
 new MutationObserver(()=>setTimeout(fallbackCheck,50)).observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
 setInterval(fallbackCheck,350);
-connect();

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="extras.css" />
   <style>
-    .room-share-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}.room-share-actions .btn{min-height:44px;padding:10px 16px}
+    .room-code{font-size:clamp(2rem,10vw,3.3rem);letter-spacing:.1em;overflow-wrap:anywhere}.room-share-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}.room-share-actions .btn{min-height:44px;padding:10px 16px}
     .start-playing-btn{width:100%;min-height:66px;margin-top:20px;font-size:1.15rem}.simple-choice{margin-top:14px;padding:18px;border-radius:22px;text-align:center}.simple-choice h3{margin:0 0 6px}.simple-choice p{margin:0 0 14px;color:var(--muted);font-size:.86rem}.home-choice{display:grid;gap:10px}.home-choice .btn{min-height:60px;font-size:1rem}.back-home-btn{margin-top:10px;width:100%}.create-link-note{text-align:center;color:var(--muted);font-size:.8rem;margin:2px 0 0}.quick-help{margin-top:14px;padding:12px 14px;border-radius:16px;background:rgba(247,200,94,.1);color:var(--gold2);text-align:center;font-size:.8rem;line-height:1.4}
     .header-actions{margin-left:auto;display:flex;align-items:center;gap:7px}.header-home-btn{display:none;min-width:44px;min-height:40px;padding:7px 10px;border-radius:12px;font-size:.72rem;font-weight:900;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff}.header-home-btn.visible{display:inline-flex;align-items:center;justify-content:center}.return-home-visible{width:100%;margin:0 0 10px;min-height:44px;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.07)}
     .games-section{margin-top:16px;padding:18px;border-radius:24px}.games-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:13px}.games-section-heading h2{margin:0;font-size:1.15rem}.games-section-heading span{color:var(--muted);font-size:.75rem}.games-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.game-tile{position:relative;min-height:118px;padding:15px;border-radius:19px;border:1px solid rgba(255,255,255,.11);background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.035));color:var(--text);text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;overflow:hidden;text-decoration:none}.game-tile:hover{border-color:rgba(247,200,94,.55);transform:translateY(-1px)}.game-tile-icon{font-size:2rem;margin-bottom:auto}.game-tile strong{font-size:.95rem}.game-tile small{margin-top:4px;color:var(--muted);line-height:1.25}.game-tile.primary-game{grid-column:1/-1;min-height:145px;background:linear-gradient(135deg,rgba(247,200,94,.28),rgba(255,74,162,.16));border-color:rgba(247,200,94,.42)}.game-tile.primary-game strong{font-size:1.2rem}.tile-badge{position:absolute;top:10px;right:10px;padding:5px 8px;border-radius:999px;background:rgba(0,0,0,.28);color:var(--gold2);font-size:.62rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em}.tile-badge.custom{background:rgba(92,225,161,.15);color:var(--success)}
@@ -49,11 +49,11 @@
 
       <div id="joinPanel" class="join-panel glass hidden">
         <h3>Join a game</h3>
-        <p class="create-link-note">Enter your name and the four-digit code.</p>
+        <p class="create-link-note">Enter your name and the six-character code.</p>
         <label for="joinName">Your name</label>
         <input id="joinName" maxlength="18" placeholder="Your name" autocomplete="nickname" />
         <label for="roomCodeInput">Game code</label>
-        <input id="roomCodeInput" maxlength="4" inputmode="numeric" placeholder="1234" />
+        <input id="roomCodeInput" maxlength="6" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC234" />
         <button id="joinGameBtn" class="btn btn-primary">Join Game</button>
         <button id="joinBackBtn" class="btn btn-ghost">Back</button>
         <p id="joinStatus" class="status-text"></p>
@@ -85,7 +85,7 @@ Complete a dare chosen by the group</textarea><p class="safety-note">Alcohol is 
 
     <section id="lobbyView" class="view">
       <button class="btn btn-ghost return-home-visible" type="button" onclick="document.getElementById('leaveLobbyBtn').click()">🏠 Return to Home</button>
-      <div class="room-card glass"><div class="eyebrow">Share this room code</div><div id="roomCodeDisplay" class="room-code">----</div><div class="room-share-actions"><button id="copyCodeBtn" class="btn btn-ghost">Copy code</button><button id="shareCodeBtn" class="btn btn-primary">📤 Share game code</button></div></div>
+      <div class="room-card glass"><div class="eyebrow">Share this room code</div><div id="roomCodeDisplay" class="room-code">------</div><div class="room-share-actions"><button id="copyCodeBtn" class="btn btn-ghost">Copy code</button><button id="shareCodeBtn" class="btn btn-primary">📤 Share game code</button></div></div>
       <div class="glass panel"><div class="panel-heading"><h2>Players in the room</h2><span id="playerCount">0 players</span></div><div id="modeBadge" class="mode-badge">Classic Bingo</div><div id="cardsBadge" class="mode-badge">1 card each</div><div id="playerList" class="player-list"></div></div>
       <div class="lobby-actions"><button id="startGameBtn" class="btn btn-primary hidden">Everyone Joined — Start Game</button><p id="waitingMessage" class="status-text">The person who created the room will start the game.</p><button id="leaveLobbyBtn" class="btn btn-ghost">Leave Room</button></div>
     </section>
@@ -94,7 +94,7 @@ Complete a dare chosen by the group</textarea><p class="safety-note">Alcohol is 
       <button class="btn btn-ghost return-home-visible" type="button" onclick="document.getElementById('leaveLobbyBtn').click()">🏠 Return to Home</button>
       <div class="wallet-bar glass"><div><span>Playing as</span><b id="playerNameDisplay">Player</b></div><div><span>Mode</span><b id="gameModeLabel">Classic</b></div></div>
       <div id="finishedBanner" class="finished-banner glass hidden"><div>🏆</div><strong id="finishedText">Game finished</strong></div>
-      <div class="game-topline"><div class="glass current-ball-wrap"><div class="eyebrow">Current ball</div><div id="currentBall" class="current-ball">—</div></div><div class="glass game-meta"><div><span>Room</span><b id="gameRoomCode">----</b></div><div><span>Called</span><b id="calledCount">0 / 90</b></div></div></div>
+      <div class="game-topline"><div class="glass current-ball-wrap"><div class="eyebrow">Current ball</div><div id="currentBall" class="current-ball">—</div></div><div class="glass game-meta"><div><span>Room</span><b id="gameRoomCode">------</b></div><div><span>Called</span><b id="calledCount">0 / 90</b></div></div></div>
       <div id="announcement" class="announcement">Eyes down!</div>
       <div id="partyAlert" class="party-alert glass hidden"><div class="party-icon">🎲</div><div><div class="eyebrow">Party challenge</div><strong id="partyChallengeText"></strong></div></div>
       <section class="glass progress-panel compact-leader"><div class="panel-heading"><h2>🏆 In the lead</h2><span id="closestSummary">Waiting for numbers</span></div><div id="progressLeaderboard" class="progress-leaderboard"></div></section>
@@ -124,7 +124,7 @@ Complete a dare chosen by the group</textarea><p class="safety-note">Alcohol is 
       document.getElementById('showJoinBtn').addEventListener('click',()=>choice.classList.add('hidden'));
       homeBtn.addEventListener('click',()=>document.getElementById('leaveLobbyBtn').click());
       const preview=document.getElementById('gamePreviewModal'),previewTitle=document.getElementById('gamePreviewTitle'),previewMessage=document.getElementById('gamePreviewMessage'),previewEmoji=document.getElementById('gamePreviewEmoji');
-      const icons={'Pub Quiz':'🧠','Play Your Cards Right':'🃏','Reaction Game':'⚡','Deal or No Deal':'💼','Fruit Machine':'🎰','Race Night':'🏇','Wheel of Fortune':'🎡'};
+      const icons={'Pub Quiz':'🧠','Play Your Cards Right':'🃏','Reaction Game':'⚡','Deal or No Deal':'💼','Race Night':'🏇','Wheel of Fortune':'🎡'};
       document.querySelectorAll('.game-tile[data-game]').forEach(tile=>tile.addEventListener('click',()=>{const name=tile.dataset.game;previewTitle.textContent=name;previewEmoji.textContent=icons[name]||'🎮';previewMessage.textContent=name==='Wheel of Fortune'?'The customisable wheel is being prepared. You will be able to add your own names, prizes and challenges.':`${name} is now listed in Skinners Bar Games and will be available when its game screen is completed.`;preview.classList.remove('hidden');}));
       document.getElementById('gamePreviewClose').onclick=()=>preview.classList.add('hidden');
       preview.addEventListener('click',event=>{if(event.target===preview)preview.classList.add('hidden');});
@@ -133,12 +133,12 @@ Complete a dare chosen by the group</textarea><p class="safety-note">Alcohol is 
     })();
   </script>
   <script src="intro-music-core.js?v=20261230-darts"></script>
-  <script type="module" src="app.js"></script>
-  <script type="module" src="game-flow.js"></script>
-  <script type="module" src="share-code.js"></script>
+  <script type="module" src="app.js?v=20261231-rooms3"></script>
+  <script type="module" src="game-flow.js?v=20261231-rooms3"></script>
+  <script type="module" src="share-code.js?v=20261231-rooms3"></script>
   <script type="module" src="winner-celebration.js"></script>
   <script type="module" src="card-auto.js"></script>
-  <script type="module" src="round-rules.js"></script>
-  <script type="module" src="extreme-mode.js"></script>
+  <script type="module" src="round-rules.js?v=20261231-rooms3"></script>
+  <script type="module" src="extreme-mode.js?v=20261231-rooms3"></script>
 </body>
 </html>

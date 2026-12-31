@@ -3,7 +3,7 @@ const roomCodeDisplay = document.getElementById('roomCodeDisplay');
 
 async function shareRoomCode() {
   const roomCode = roomCodeDisplay?.textContent?.trim();
-  if (!roomCode || roomCode === '----') return;
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(roomCode || '')) return;
 
   const gameUrl = window.location.href.split('#')[0].split('?')[0];
   const shareText = `Join my Skinners Bar Bingo game! Room code: ${roomCode}\n${gameUrl}`;

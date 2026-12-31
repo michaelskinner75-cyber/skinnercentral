@@ -6,4 +6,111 @@
 <meta name="apple-mobile-web-app-title" content="Reaction Game">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 </head><body><main class="app"><header class="bar"><div class="mark">SB</div><div><div class="eyebrow">Skinners Bar Games</div><h1>Reaction Game</h1></div><button class="home" onclick="location.href='index.html'">🏠</button></header><section id="menu" class="panel glass"><div class="eyebrow">Choose how to play</div><h2>Reaction Game</h2><p class="muted">Wait for green, then tap as fast as possible.</p><div class="grid"><button id="localBtn" class="btn primary">👥 Play on this device</button><button id="remoteBtn" class="btn">🌐 Play remotely</button></div></section><section id="localSetup" class="panel glass hidden"><h2>Players on this device</h2><div class="field"><label>Player names — one per line</label><textarea id="localNames" rows="5">Michael
-Player 2</textarea></div><div class="field"><label>Rounds per player</label><select id="localRounds"><option>1</option><option selected>3</option><option>5</option></select></div><button id="startLocal" class="btn primary" style="width:100%;margin-top:12px">Start Local Game</button></section><section id="remoteSetup" class="panel glass hidden"><h2>Remote multiplayer</h2><div class="grid"><button id="createRoom" class="btn primary">Create Room</button><button id="showJoin" class="btn">Join Room</button></div><div id="joinFields" class="hidden"><div class="field"><label>Your name</label><input id="joinName" maxlength="18" value="Player"></div><div class="field"><label>Four-digit room code</label><input id="joinCode" maxlength="4" inputmode="numeric"></div><button id="joinRoom" class="btn primary" style="width:100%;margin-top:12px">Join Game</button></div><p id="remoteStatus" class="status"></p></section><section id="lobby" class="panel glass hidden"><div class="eyebrow">Room code</div><div id="roomCode" class="room-code">----</div><div class="field"><label>Your name</label><input id="hostName" maxlength="18" value="Michael"></div><div class="field"><label>Rounds</label><select id="remoteRounds"><option>1</option><option selected>3</option><option>5</option></select></div><h3>Players</h3><div id="playerList" class="players"></div><button id="startRemote" class="btn primary hidden" style="width:100%;margin-top:12px">Start Game</button></section><section id="game" class="hidden"><div class="topline"><div><div class="eyebrow" id="modeLabel">Reaction challenge</div><h2 id="playerLabel">Player</h2></div><span class="pill" id="roundLabel">Round 1</span></div><button id="arena" class="arena ready glass"><div><div id="arenaIcon" class="icon">⚡</div><div id="arenaTitle" class="title">Ready?</div><div id="arenaNote" class="muted">Tap to begin.</div><div id="arenaHint" class="hint">TAP TO START</div></div></button><section class="panel glass" style="margin-top:14px"><h3>Leaderboard</h3><div id="leaderboard" class="leaderboard"></div></section></section></main><script type="module">import{initializeApp}from'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';import{getDatabase,ref,get,set,update,onValue,onDisconnect,serverTimestamp}from'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';const cfg={apiKey:'AIzaSyAhQcvXPsAkc22WQmnLII17JUNnYj_oeKQ',authDomain:'skinners-bar-bingo.firebaseapp.com',databaseURL:'https://skinners-bar-bingo-default-rtdb.europe-west1.firebasedatabase.app',projectId:'skinners-bar-bingo',storageBucket:'skinners-bar-bingo.firebasestorage.app',messagingSenderId:'1033478065497',appId:'1:1033478065497:web:e7b4904fd9ef7afd171048'};const db=getDatabase(initializeApp(cfg)),$=id=>document.getElementById(id),id=localStorage.reactionPlayerId||crypto.randomUUID();localStorage.reactionPlayerId=id;let mode='',localPlayers=[],localIndex=0,round=1,totalRounds=3,state='ready',timer,goAt=0,room='',isHost=false,roomData={};const show=id=>['menu','localSetup','remoteSetup','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));function arena(s,i,t,n,h=''){state=s;$('arena').className=`arena ${s} glass`;$('arenaIcon').textContent=i;$('arenaTitle').textContent=t;$('arenaNote').textContent=n;$('arenaHint').textContent=h}function delay(){return 1800+Math.random()*3000}function esc(s){return String(s).replace(/[<>&]/g,'')}function renderBoard(entries){$('leaderboard').innerHTML=entries.length?entries.sort((a,b)=>(a.best??99999)-(b.best??99999)).map((p,i)=>`<div class="row"><span>${i+1}. ${esc(p.name)}</span><b>${p.best?Math.round(p.best)+' ms':'—'}</b></div>`).join(''):'<div class="muted">No results yet.</div>'}function startLocalTurn(){const p=localPlayers[localIndex];$('playerLabel').textContent=`${p.name}'s turn`;$('modeLabel').textContent='One device multiplayer';$('roundLabel').textContent=`Round ${round} of ${totalRounds}`;arena('ready','⚡','Ready?',`Pass the device to ${p.name}, then tap to begin.`,'TAP TO START');renderBoard(localPlayers)}function finishLocal(ms){const p=localPlayers[localIndex];if(typeof ms==='number'){p.times.push(ms);p.best=Math.min(...p.times)}localIndex++;if(localIndex>=localPlayers.length){localIndex=0;round++}if(round>totalRounds){arena('result','🏆','Game finished','Fastest player wins.','PLAY AGAIN');state='localFinished';renderBoard(localPlayers);return}setTimeout(startLocalTurn,700)}async function createRemote(){const code=String(Math.floor(1000+Math.random()*9000)),name='Michael';room=code;isHost=true;await set(ref(db,`reactionRooms/${room}`),{hostId:id,phase:'lobby',round:1,rounds:3,players:{[id]:{name,connected:true,times:[],best:null}}});await onDisconnect(ref(db,`reactionRooms/${room}/players/${id}`)).update({connected:false,lastSeen:serverTimestamp()});listen()}async function joinRemote(){room=$('joinCode').value.trim();if(!/^\d{4}$/.test(room)){$('remoteStatus').textContent='Enter the four-digit code.';return}const snap=await get(ref(db,`reactionRooms/${room}`));if(!snap.exists()){$('remoteStatus').textContent='Room not found.';return}await update(ref(db,`reactionRooms/${room}/players/${id}`),{name:$('joinName').value.trim()||'Player',connected:true,times:[],best:null});await onDisconnect(ref(db,`reactionRooms/${room}/players/${id}`)).update({connected:false,lastSeen:serverTimestamp()});listen()}function listen(){onValue(ref(db,`reactionRooms/${room}`),s=>{if(!s.exists())return;roomData=s.val();isHost=roomData.hostId===id;$('roomCode').textContent=room;$('hostName').disabled=!isHost;$('remoteRounds').disabled=!isHost;$('startRemote').classList.toggle('hidden',!isHost);const ps=Object.entries(roomData.players||{}).map(([pid,p])=>({id:pid,...p})).filter(p=>p.connected!==false);$('playerList').innerHTML=ps.map(p=>`<div class="row"><span>${esc(p.name)}</span><b>${p.id===roomData.hostId?'Host':'Ready'}</b></div>`).join('');if(roomData.phase==='lobby'){show('lobby')}else{show('game');$('modeLabel').textContent='Remote multiplayer';$('playerLabel').textContent=(roomData.players?.[id]?.name||'Player');$('roundLabel').textContent=`Round ${roomData.round} of ${roomData.rounds}`;renderBoard(ps);if(roomData.phase==='waiting')arena('waiting','✋','Wait…','Do not tap until the screen turns green.','WAIT FOR GREEN');if(roomData.phase==='go'){goAt=roomData.goAt;arena('go','🟢','TAP!','Tap now!','GO! GO! GO!')}if(roomData.phase==='results')arena('result','🏆','Round complete','The host can start the next round.','');if(roomData.phase==='finished')arena('result','🏆','Game finished','Check the leaderboard for the winner.','')}})}async function startRemoteRound(){if(!isHost)return;const rounds=Number($('remoteRounds').value),name=$('hostName').value.trim()||'Michael';await update(ref(db,`reactionRooms/${room}`),{rounds,phase:'waiting',[`players/${id}/name`]:name});setTimeout(()=>update(ref(db,`reactionRooms/${room}`),{phase:'go',goAt:Date.now()}),delay())}async function remoteTap(){if(roomData.phase==='waiting'){await update(ref(db,`reactionRooms/${room}/players/${id}`),{last:'early'});arena('result','❌','Too early!','Wait for the green screen.','');return}if(roomData.phase!=='go')return;const ms=Math.max(0,Date.now()-roomData.goAt),p=roomData.players[id]||{},times=[...(p.times||[]),ms],best=Math.min(...times);await update(ref(db,`reactionRooms/${room}/players/${id}`),{times,best,last:ms});const all=Object.values(roomData.players||{}).filter(x=>x.connected!==false);setTimeout(async()=>{if(isHost){const next=(roomData.round||1)+1;if(next>roomData.rounds)await update(ref(db,`reactionRooms/${room}`),{phase:'finished'});else await update(ref(db,`reactionRooms/${room}`),{phase:'results',round:next})}},500);arena('result','⚡',`${Math.round(ms)} ms`,'Reaction recorded.','')} $('localBtn').onclick=()=>show('localSetup');$('remoteBtn').onclick=()=>show('remoteSetup');$('showJoin').onclick=()=>$('joinFields').classList.remove('hidden');$('createRoom').onclick=createRemote;$('joinRoom').onclick=joinRemote;$('startLocal').onclick=()=>{localPlayers=$('localNames').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,8).map(name=>({name,times:[],best:null}));if(!localPlayers.length)return;mode='local';totalRounds=Number($('localRounds').value);round=1;localIndex=0;show('game');startLocalTurn()};$('startRemote').onclick=startRemoteRound;$('arena').onclick=()=>{if(mode==='local'||localPlayers.length){if(state==='ready'){arena('waiting','✋','Wait…','Do not tap yet.','WAIT FOR GREEN');timer=setTimeout(()=>{goAt=performance.now();arena('go','🟢','TAP!','Tap now!','GO!')},delay())}else if(state==='waiting'){clearTimeout(timer);arena('result','❌','Too early!','That round is lost.','');setTimeout(()=>finishLocal('early'),600)}else if(state==='go'){const ms=performance.now()-goAt;arena('result','⚡',`${Math.round(ms)} ms`,'Reaction recorded.','');setTimeout(()=>finishLocal(ms),650)}else if(state==='localFinished'){round=1;localIndex=0;localPlayers.forEach(p=>{p.times=[];p.best=null});startLocalTurn()}}else remoteTap()};</script></body></html>
+Player 2</textarea></div><div class="field"><label>Rounds per player</label><select id="localRounds"><option>1</option><option selected>3</option><option>5</option></select></div><button id="startLocal" class="btn primary" style="width:100%;margin-top:12px">Start Local Game</button></section><section id="remoteSetup" class="panel glass hidden"><h2>Remote multiplayer</h2><div class="grid"><button id="createRoom" class="btn primary">Create Room</button><button id="showJoin" class="btn">Join Room</button></div><div id="joinFields" class="hidden"><div class="field"><label>Your name</label><input id="joinName" maxlength="18" value="Player"></div><div class="field"><label>Six-character room code</label><input id="joinCode" maxlength="6" inputmode="text" autocapitalize="characters" placeholder="ABC123"></div><button id="joinRoom" class="btn primary" style="width:100%;margin-top:12px">Join Game</button></div><p id="remoteStatus" class="status"></p></section><section id="lobby" class="panel glass hidden"><div class="eyebrow">Room code</div><div id="roomCode" class="room-code">------</div><div class="field"><label>Your name</label><input id="hostName" maxlength="18" value="Michael"></div><div class="field"><label>Rounds</label><select id="remoteRounds"><option>1</option><option selected>3</option><option>5</option></select></div><h3>Players</h3><div id="playerList" class="players"></div><button id="startRemote" class="btn primary hidden" style="width:100%;margin-top:12px">Start Game</button><p id="lobbyStatus" class="status"></p></section><section id="game" class="hidden"><div class="topline"><div><div class="eyebrow" id="modeLabel">Reaction challenge</div><h2 id="playerLabel">Player</h2></div><span class="pill" id="roundLabel">Round 1</span></div><button id="arena" class="arena ready glass"><div><div id="arenaIcon" class="icon">⚡</div><div id="arenaTitle" class="title">Ready?</div><div id="arenaNote" class="muted">Tap to begin.</div><div id="arenaHint" class="hint">TAP TO START</div></div></button><section class="panel glass" style="margin-top:14px"><h3>Leaderboard</h3><div id="leaderboard" class="leaderboard"></div><button id="remoteNext" class="btn primary hidden" style="width:100%;margin-top:12px">Start Next Round</button><p id="gameStatus" class="status"></p></section></section></main><script type="module">
+import{initializeApp,getDatabase,ref,get,set,update,onValue,onDisconnect,serverTimestamp,roomCode}from'./room-database.js?v=20261231-rooms3';
+const db=getDatabase(initializeApp({projectId:'skinnercentral'})),$=id=>document.getElementById(id),id=sessionStorage.getItem('skinnerReactionPlayerId')||crypto.randomUUID();
+sessionStorage.setItem('skinnerReactionPlayerId',id);
+let mode='',localPlayers=[],localIndex=0,round=1,totalRounds=3,state='ready',timer,goAt=0,room='',isHost=false,roomData={},remoteTimer,remoteEndTimer,remoteRound=0,submittedRound=0,greenAt=0,connecting=false,advancing=false,unsub=null;
+const path=()=>ref(db,`reactionRooms/${room}`),playerPath=()=>ref(db,`reactionRooms/${room}/players/${id}`);
+const show=id=>['menu','localSetup','remoteSetup','lobby','game'].forEach(x=>$(x).classList.toggle('hidden',x!==id));
+function arena(s,i,t,n,h=''){state=s;$('arena').className=`arena ${s} glass`;$('arenaIcon').textContent=i;$('arenaTitle').textContent=t;$('arenaNote').textContent=n;$('arenaHint').textContent=h}
+function delay(){return 1800+Math.random()*3000}
+function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
+function renderBoard(entries){$('leaderboard').innerHTML=entries.length?[...entries].sort((a,b)=>(a.best??99999)-(b.best??99999)).map((p,i)=>`<div class="row"><span>${i+1}. ${esc(p.name)}</span><b>${typeof p.best==='number'?Math.round(p.best)+' ms':'—'}</b></div>`).join(''):'<div class="muted">No results yet.</div>'}
+function startLocalTurn(){const p=localPlayers[localIndex];$('playerLabel').textContent=`${p.name}'s turn`;$('modeLabel').textContent='One device multiplayer';$('roundLabel').textContent=`Round ${round} of ${totalRounds}`;arena('ready','⚡','Ready?',`Pass the device to ${p.name}, then tap to begin.`,'TAP TO START');renderBoard(localPlayers)}
+function finishLocal(ms){const p=localPlayers[localIndex];if(typeof ms==='number'){p.times.push(ms);p.best=Math.min(...p.times)}localIndex++;if(localIndex>=localPlayers.length){localIndex=0;round++}if(round>totalRounds){arena('result','🏆','Game finished','Fastest player wins.','PLAY AGAIN');state='localFinished';renderBoard(localPlayers);return}setTimeout(startLocalTurn,700)}
+function error(e){const msg=e?.message||'Room service unavailable. Try again.';$('remoteStatus').textContent=msg;$('gameStatus').textContent=msg;$('lobbyStatus').textContent=msg}
+function setConnecting(v){connecting=v;$('createRoom').disabled=v;$('joinRoom').disabled=v}
+async function createRemote(){
+ if(connecting)return;setConnecting(true);$('remoteStatus').textContent='Creating room…';
+ try{
+  for(let i=0;i<20;i++){room=roomCode();if(!(await get(path())).exists())break;if(i===19)throw Error('Could not reserve a room code.')}
+  isHost=true;
+  await set(path(),{hostId:id,phase:'lobby',round:1,rounds:3,players:{[id]:{name:'Michael',connected:true,times:[],best:null}}});
+  listen();
+ }catch(e){error(e)}finally{setConnecting(false)}
+}
+async function joinRemote(){
+ if(connecting)return;room=$('joinCode').value.trim().toUpperCase();
+ if(!/^[A-HJ-NP-Z2-9]{6}$/.test(room)){$('remoteStatus').textContent='Enter the six-character room code.';return}
+ setConnecting(true);$('remoteStatus').textContent='Joining room…';
+ try{
+  const snap=await get(path());if(!snap.exists())throw Error('Room not found.');
+  const cur=snap.val();if(cur.phase!=='lobby')throw Error('This game has already started. Join a new room.');
+  if(!cur.players?.[id]&&Object.keys(cur.players||{}).length>=8)throw Error('This room is full.');
+  await update(playerPath(),{name:$('joinName').value.trim().slice(0,18)||'Player',connected:true,times:[],best:null});listen();
+ }catch(e){error(e)}finally{setConnecting(false)}
+}
+function activePlayers(data){return Object.entries(data.players||{}).map(([pid,p])=>({id:pid,...p})).filter(p=>p.connected!==false)}
+function showRemote(){
+ const data=roomData;isHost=data.hostId===id;$('roomCode').textContent=room;$('hostName').disabled=!isHost;$('remoteRounds').disabled=!isHost;$('startRemote').classList.toggle('hidden',!isHost);
+ const ps=activePlayers(data);$('playerList').innerHTML=ps.map(p=>`<div class="row"><span>${esc(p.name)}</span><b>${p.id===data.hostId?'Host':'Ready'}</b></div>`).join('');
+ if(data.phase==='lobby'){show('lobby');return}
+ show('game');$('modeLabel').textContent='Remote multiplayer';$('playerLabel').textContent=data.players?.[id]?.name||'Player';$('roundLabel').textContent=`Round ${data.round} of ${data.rounds}`;renderBoard(ps);
+ $('remoteNext').classList.toggle('hidden',!(isHost&&data.phase==='results'));$('remoteNext').disabled=advancing;
+ if(data.phase==='waiting'){
+  if(remoteRound!==data.round){
+   clearTimeout(remoteTimer);clearTimeout(remoteEndTimer);remoteRound=data.round;submittedRound=0;greenAt=0;
+   const wait=Math.max(0,Number(data.goAt)-Date.now());
+   if(wait>0)arena('waiting','✋','Wait…','Do not tap until the screen turns green.','WAIT FOR GREEN');
+   remoteTimer=setTimeout(()=>{if(roomData.phase==='waiting'&&roomData.round===remoteRound&&submittedRound!==remoteRound){greenAt=performance.now();arena('go','🟢','TAP!','Tap now!','GO! GO! GO!')}},wait);
+   if(isHost)remoteEndTimer=setTimeout(()=>settleRound(true),wait+12000)
+  }
+  if(data.players?.[id]?.lastRound===data.round){submittedRound=data.round;if(state!=='result'){const result=data.players[id].last;arena('result',typeof result==='number'?'⚡':'❌',typeof result==='number'?`${Math.round(result)} ms`:'Too early!','Reaction recorded. Waiting for others.','')}}
+  if(isHost)settleRound(false);
+ }else if(data.phase==='results'){
+  clearTimeout(remoteTimer);clearTimeout(remoteEndTimer);arena('result','🏆','Round complete','The host can start the next round.','')
+ }else if(data.phase==='finished'){
+  clearTimeout(remoteTimer);clearTimeout(remoteEndTimer);arena('result','🏆','Game finished','Check the leaderboard for the winner.','')
+ }
+}
+function listen(){
+ mode='remote';unsub?.();unsub=onValue(path(),s=>{if(!s.exists()){error(Error('Room closed.'));return}roomData=s.val();showRemote()},error);
+ onDisconnect(playerPath()).update({connected:false,lastSeen:serverTimestamp()});
+}
+// Schedule a future shared green signal so both screens can switch locally.
+// Each reaction is measured from the actual render on its own device.
+async function startRemoteRound(){
+ if(!isHost||advancing||!['lobby','results'].includes(roomData.phase))return;
+ advancing=true;$('startRemote').disabled=true;$('remoteNext').disabled=true;
+ try{
+  const current=roomData,first=current.phase==='lobby',rounds=first?Number($('remoteRounds').value):Number(current.rounds),next=first?1:Number(current.round)+1;
+  const name=$('hostName').value.trim().slice(0,18)||'Michael';
+  await update(path(),{rounds,round:next,phase:'waiting',goAt:Date.now()+Math.max(3000,delay()),[`players/${id}/name`]:name});
+ }catch(e){error(e)}finally{advancing=false;$('startRemote').disabled=false;$('remoteNext').disabled=false}
+}
+async function settleRound(timedOut){
+ if(!isHost||advancing||roomData.phase!=='waiting')return;
+ const data=roomData,ps=activePlayers(data),done=ps.every(p=>p.lastRound===data.round);
+ if(!done&&!timedOut)return;
+ advancing=true;
+ try{
+  const snap=await get(path());if(!snap.exists())return;const cur=snap.val();
+  if(cur.phase!=='waiting'||cur.round!==data.round)return;
+  if(!timedOut&&!activePlayers(cur).every(p=>p.lastRound===cur.round))return;
+  await update(path(),{phase:Number(cur.round)>=Number(cur.rounds)?'finished':'results'});
+ }catch(e){error(e)}finally{advancing=false;$('remoteNext').disabled=false}
+}
+async function remoteTap(){
+ if(roomData.phase!=='waiting'||submittedRound===roomData.round||(!['waiting','go'].includes(state)))return;
+ const thisRound=roomData.round;submittedRound=thisRound;clearTimeout(remoteTimer);
+ const early=state==='waiting'||!greenAt,ms=early?'early':Math.max(0,Math.round(performance.now()-greenAt)),p=roomData.players?.[id]||{},times=Array.isArray(p.times)?p.times.slice():[];
+ if(!early)times.push(ms);
+ const best=times.length?Math.min(...times):null;
+ arena('result',early?'❌':'⚡',early?'Too early!':`${ms} ms`,early?'That round is lost. Waiting for others.':'Reaction recorded. Waiting for others.','');
+ try{await update(playerPath(),{times,best,last:ms,lastRound:thisRound})}
+ catch(e){submittedRound=0;error(e)}
+}
+$('localBtn').onclick=()=>show('localSetup');$('remoteBtn').onclick=()=>show('remoteSetup');$('showJoin').onclick=()=>$('joinFields').classList.remove('hidden');$('createRoom').onclick=createRemote;$('joinRoom').onclick=joinRemote;
+$('joinCode').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,6);
+$('startLocal').onclick=()=>{localPlayers=$('localNames').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,8).map(name=>({name,times:[],best:null}));if(!localPlayers.length)return;mode='local';totalRounds=Number($('localRounds').value);round=1;localIndex=0;show('game');startLocalTurn()};
+$('startRemote').onclick=startRemoteRound;$('remoteNext').onclick=startRemoteRound;
+$('arena').onclick=()=>{
+ if(mode==='local'){
+  if(state==='ready'){arena('waiting','✋','Wait…','Do not tap yet.','WAIT FOR GREEN');timer=setTimeout(()=>{goAt=performance.now();arena('go','🟢','TAP!','Tap now!','GO!')},delay())}
+  else if(state==='waiting'){clearTimeout(timer);arena('result','❌','Too early!','That round is lost.','');setTimeout(()=>finishLocal('early'),600)}
+  else if(state==='go'){const ms=performance.now()-goAt;arena('result','⚡',`${Math.round(ms)} ms`,'Reaction recorded.','');setTimeout(()=>finishLocal(ms),650)}
+  else if(state==='localFinished'){round=1;localIndex=0;localPlayers.forEach(p=>{p.times=[];p.best=null});startLocalTurn()}
+ }else if(mode==='remote')remoteTap()
+};
+</script></body></html>

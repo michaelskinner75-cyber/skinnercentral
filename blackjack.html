@@ -5,4 +5,102 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Blackjack">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-</head><body><div class="app"><header class="top"><h1>🂡 Multiplayer Blackjack</h1><a class="btn ghost" href="index.html">🏠 Home</a></header><section id="setup" class="panel setup"><input id="name" placeholder="Your name" maxlength="18"><button id="create" class="btn">Create Room</button><input id="codeInput" inputmode="numeric" maxlength="4" placeholder="4-digit room code"><button id="join" class="btn ghost">Join Room</button><div id="setupStatus"></div></section><section id="lobby" class="panel hidden"><div>Room code</div><div id="roomCode" class="code">----</div><div id="lobbyPlayers" class="players"></div><button id="start" class="btn hidden">Deal Cards</button></section><section id="game" class="hidden"><div class="panel dealer"><h2>Dealer</h2><div id="dealerCards" class="cards"></div><div id="dealerScore"></div></div><div id="players" class="players"></div><div class="panel"><div id="status" class="status"></div><div class="actions"><button id="hit" class="btn">Hit</button><button id="stand" class="btn ghost">Stand</button><button id="newRound" class="btn ghost hidden">New Round</button></div></div></section><p class="notice">Entertainment only. No real money or prizes.</p></div><script type="module">import{initializeApp}from'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';import{getDatabase,ref,get,set,update,onValue,onDisconnect,serverTimestamp}from'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';const cfg={apiKey:'AIzaSyAhQcvXPsAkc22WQmnLII17JUNnYj_oeKQ',authDomain:'skinners-bar-bingo.firebaseapp.com',databaseURL:'https://skinners-bar-bingo-default-rtdb.europe-west1.firebasedatabase.app',projectId:'skinners-bar-bingo',storageBucket:'skinners-bar-bingo.firebasestorage.app',messagingSenderId:'1033478065497',appId:'1:1033478065497:web:e7b4904fd9ef7afd171048'};const db=getDatabase(initializeApp(cfg)),id=localStorage.getItem('skinnersPlayerId')||crypto.randomUUID();localStorage.setItem('skinnersPlayerId',id);const $=x=>document.getElementById(x);let room='',host=false,state={};const clean=s=>(s||'Player').trim().slice(0,18),deck=()=>{const s=['♠','♥','♦','♣'],r=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];return s.flatMap(a=>r.map(b=>b+a)).sort(()=>Math.random()-.5)},score=h=>{let n=0,a=0;h.forEach(c=>{const r=c.slice(0,-1);if(r==='A'){n+=11;a++}else n+=['J','Q','K'].includes(r)?10:+r});while(n>21&&a){n-=10;a--}return n},card=c=>`<span class="card ${/[♥♦]/.test(c)?'red':''}">${c}</span>`,path=()=>ref(db,`cardGames/blackjack/${room}`);async function reserve(){for(let i=0;i<20;i++){const c=String(Math.floor(1000+Math.random()*9000));if(!(await get(ref(db,`cardGames/blackjack/${c}`))).exists())return c}}function listen(){onValue(path(),s=>{if(!s.exists())return;state=s.val();render()});onDisconnect(ref(db,`cardGames/blackjack/${room}/players/${id}`)).update({connected:false,lastSeen:serverTimestamp()})}async function enter(create){const name=clean($('name').value);room=create?await reserve():$('codeInput').value.trim();if(!/^\d{4}$/.test(room))return $('setupStatus').textContent='Enter a valid four-digit code.';if(create){host=true;await set(path(),{hostId:id,phase:'lobby',players:{[id]:{name,connected:true}},deck:[],dealer:[]})}else{const s=await get(path());if(!s.exists())return $('setupStatus').textContent='Room not found.';host=s.val().hostId===id;await update(path(),{[`players/${id}`]:{name,connected:true}})}listen();$('setup').classList.add('hidden');$('lobby').classList.remove('hidden')}function render(){const ps=Object.entries(state.players||{});$('roomCode').textContent=room;$('lobbyPlayers').innerHTML=ps.map(([,p])=>`<div class="player">${p.name}${p.stood?' · stood':''}</div>`).join('');$('start').classList.toggle('hidden',!host||state.phase!=='lobby');$('lobby').classList.toggle('hidden',state.phase!=='lobby');$('game').classList.toggle('hidden',state.phase==='lobby');if(state.phase==='lobby')return;$('dealerCards').innerHTML=(state.dealer||[]).map((c,i)=>card(state.phase==='playing'&&i===1?'🂠':c)).join('');$('dealerScore').textContent=state.phase==='finished'?`Score: ${score(state.dealer||[])}`:'';$('players').innerHTML=ps.map(([pid,p])=>`<div class="player"><b>${p.name}</b><div class="cards">${(p.hand||[]).map(card).join('')}</div><div>${score(p.hand||[])} ${p.result||''}</div></div>`).join('');const me=state.players?.[id]||{};$('hit').disabled=state.phase!=='playing'||me.stood;$('stand').disabled=state.phase!=='playing'||me.stood;$('newRound').classList.toggle('hidden',!(host&&state.phase==='finished'));$('status').textContent=state.message||''}async function start(){let d=deck(),players={};for(const[pid,p]of Object.entries(state.players||{})){if(!p.connected)continue;players[pid]={...p,hand:[d.pop(),d.pop()],stood:false,result:''}}await update(path(),{phase:'playing',deck:d,dealer:[d.pop(),d.pop()],players,message:'Players take their turn.'})}async function act(hit){let d=[...(state.deck||[])],p=state.players[id];if(hit)p.hand=[...(p.hand||[]),d.pop()];if(score(p.hand)>21)p.stood=true;if(!hit)p.stood=true;await update(path(),{deck:d,[`players/${id}`]:p});setTimeout(check,200)}async function check(){if(!host)return;const ps=Object.values(state.players||{}).filter(p=>p.connected);if(!ps.length||!ps.every(p=>p.stood))return;let d=[...(state.deck||[])],dealer=[...(state.dealer||[])];while(score(dealer)<17)dealer.push(d.pop());const ds=score(dealer),players={};for(const[pid,p]of Object.entries(state.players||{})){const s=score(p.hand||[]);players[pid]={...p,result:s>21?'Bust':ds>21||s>ds?'Win':s===ds?'Push':'Lose'}}await update(path(),{phase:'finished',deck:d,dealer,players,message:`Dealer has ${ds}. Round finished.`})}$('create').onclick=()=>enter(true);$('join').onclick=()=>enter(false);$('start').onclick=start;$('hit').onclick=()=>act(true);$('stand').onclick=()=>act(false);$('newRound').onclick=start;</script></body></html>
+</head><body><div class="app"><header class="top"><h1>🂡 Multiplayer Blackjack</h1><a class="btn ghost" href="index.html">🏠 Home</a></header><section id="setup" class="panel setup"><input id="name" placeholder="Your name" maxlength="18"><button id="create" class="btn">Create Room</button><input id="codeInput" inputmode="text" autocapitalize="characters" maxlength="6" placeholder="6-character room code"><button id="join" class="btn ghost">Join Room</button><div id="setupStatus"></div></section><section id="lobby" class="panel hidden"><div>Room code</div><div id="roomCode" class="code">------</div><div id="lobbyPlayers" class="players"></div><button id="start" class="btn hidden">Deal Cards</button></section><section id="game" class="hidden"><div class="panel dealer"><h2>Dealer</h2><div id="dealerCards" class="cards"></div><div id="dealerScore"></div></div><div id="players" class="players"></div><div class="panel"><div id="status" class="status"></div><div class="actions"><button id="hit" class="btn">Hit</button><button id="stand" class="btn ghost">Stand</button><button id="newRound" class="btn ghost hidden">New Round</button></div></div></section><p class="notice">Entertainment only. No real money or prizes.</p></div><script type="module">
+import{initializeApp,getDatabase,ref,get,set,update,onValue,onDisconnect,serverTimestamp,roomCode}from'./room-database.js?v=20261231-rooms3';
+const db=getDatabase(initializeApp({projectId:'skinnercentral'})),id=sessionStorage.getItem('skinnerBlackjackPlayerId')||crypto.randomUUID();
+sessionStorage.setItem('skinnerBlackjackPlayerId',id);
+const $=x=>document.getElementById(x);
+let room='',host=false,state={},busy=false,processing=false,unsub=null,pending=false,pendingId='',hostTimer=null;
+const clean=s=>(s||'Player').trim().replace(/[<>&]/g,'').slice(0,18)||'Player';
+const esc=s=>String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const deck=()=>{const s=['♠','♥','♦','♣'],r=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],d=s.flatMap(a=>r.map(b=>b+a));for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d};
+const score=h=>{let n=0,a=0;h.forEach(c=>{const r=c.slice(0,-1);if(r==='A'){n+=11;a++}else n+=['J','Q','K'].includes(r)?10:+r});while(n>21&&a){n-=10;a--}return n};
+const card=c=>`<span class="card ${/[♥♦]/.test(c)?'red':''}">${esc(c)}</span>`;
+const path=()=>ref(db,`cardGames/blackjack/${room}`),playerPath=()=>ref(db,`cardGames/blackjack/${room}/players/${id}`);
+function fail(e,el='status'){$(el).textContent=e?.message||'Room connection interrupted. Please try again.'}
+async function reserve(){for(let i=0;i<20;i++){const c=roomCode();if(!(await get(ref(db,`cardGames/blackjack/${c}`))).exists())return c}throw Error('Could not reserve a room code. Try again.')}
+function listen(){
+ unsub?.();clearInterval(hostTimer);
+ unsub=onValue(path(),s=>{if(!s.exists())return;state=s.val();host=state.hostId===id;if(state.players?.[id]?.lastAction===pendingId||state.phase!=='playing'){pending=false;pendingId=''}render();if(host)processActions()},e=>fail(e));
+ hostTimer=setInterval(()=>{if(host)processActions()},1500);
+ onDisconnect(playerPath()).update({connected:false,lastSeen:serverTimestamp()});
+}
+async function enter(create){
+ if(busy)return;
+ $('setupStatus').textContent='Connecting…';
+ busy=true;$('create').disabled=true;$('join').disabled=true;
+ try{
+  const name=clean($('name').value);
+  room=create?await reserve():$('codeInput').value.trim().toUpperCase();
+  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(room))throw Error('Enter the six-character room code.');
+  if(create){host=true;await set(path(),{hostId:id,phase:'lobby',players:{[id]:{name,connected:true}},deck:[],dealer:[],round:0})}
+  else{
+   const s=await get(path());if(!s.exists())throw Error('Room not found.');
+   const current=s.val();host=current.hostId===id;
+   if(current.phase!=='lobby')throw Error('This game has already started. Join a new room.');
+   if(!current.players?.[id]&&Object.keys(current.players||{}).length>=6)throw Error('This room is full.');
+   await update(path(),{[`players/${id}`]:{name,connected:true}})
+  }
+  $('setup').classList.add('hidden');$('lobby').classList.remove('hidden');listen();
+ }catch(e){fail(e,'setupStatus')}finally{busy=false;$('create').disabled=false;$('join').disabled=false}
+}
+function render(){
+ const ps=Object.entries(state.players||{}).filter(([,p])=>p.connected!==false);
+ $('roomCode').textContent=room;$('lobbyPlayers').innerHTML=ps.map(([,p])=>`<div class="player">${esc(p.name)}${p.stood?' · stood':''}</div>`).join('');
+ $('start').classList.toggle('hidden',!host||state.phase!=='lobby');$('lobby').classList.toggle('hidden',state.phase!=='lobby');$('game').classList.toggle('hidden',state.phase==='lobby');if(state.phase==='lobby')return;
+ $('dealerCards').innerHTML=(state.dealer||[]).map((c,i)=>card(state.phase==='playing'&&i===1?'🂠':c)).join('');
+ $('dealerScore').textContent=state.phase==='finished'?`Score: ${score(state.dealer||[])}`:'';
+ $('players').innerHTML=ps.map(([pid,p])=>`<div class="player"><b>${esc(p.name)}</b><div class="cards">${(p.hand||[]).map(card).join('')}</div><div>${score(p.hand||[])} ${esc(p.result||'')}</div></div>`).join('');
+ const me=state.players?.[id]||{},disabled=busy||pending||state.phase!=='playing'||!!me.stood||!!me.action||!me.hand?.length;
+ $('hit').disabled=disabled;$('stand').disabled=disabled;$('newRound').classList.toggle('hidden',!(host&&state.phase==='finished'));$('status').textContent=pending?'Waiting for the dealer…':state.message||''
+}
+async function start(){
+ if(!host||busy||processing)return;busy=true;
+ $('start').disabled=true;$('newRound').disabled=true;
+ try{
+  const snap=await get(path());if(!snap.exists())throw Error('Room not found.');
+  const cur=snap.val();if(cur.phase!=='lobby'&&cur.phase!=='finished')return;
+  let d=deck(),players={};
+  for(const[pid,p]of Object.entries(cur.players||{})){if(p.connected===false)continue;if(Object.keys(players).length>=6)break;players[pid]={name:p.name,connected:true,hand:[d.pop(),d.pop()],stood:false,result:'',action:null}}
+  const dealer=[d.pop(),d.pop()];
+  await update(path(),{phase:'playing',round:(Number(cur.round)||0)+1,deck:d,dealer,players,message:'Players take their turn.'});
+ }catch(e){fail(e)}finally{busy=false;$('start').disabled=false;$('newRound').disabled=false}
+}
+async function act(hit){
+ const me=state.players?.[id];if(busy||pending||me?.action||me?.stood||state.phase!=='playing')return;
+ pending=true;pendingId=crypto.randomUUID();$('hit').disabled=true;$('stand').disabled=true;
+ try{await update(playerPath(),{action:{kind:hit?'hit':'stand',round:state.round,id:pendingId}})}
+ catch(e){pending=false;pendingId='';render();fail(e)}
+}
+// A single host deals from the shared deck. Clients submit requests only,
+// so simultaneous hits by different players cannot draw the same card.
+async function processActions(){
+ if(!host||processing||busy||state.phase!=='playing')return;
+ const currentPlayers=Object.values(state.players||{}).filter(p=>p.connected!==false);if(!currentPlayers.some(p=>p.action)&&!(currentPlayers.length&&currentPlayers.every(p=>p.stood)))return;
+ processing=true;
+ try{
+  const snap=await get(path());if(!snap.exists())return;
+  const cur=snap.val();if(cur.phase!=='playing'||cur.hostId!==id)return;
+  const players=cur.players||{},active=Object.entries(players).filter(([,p])=>p.connected!==false),d=[...(cur.deck||[])],changes={};
+  for(const[pid,p]of active){
+   if(!p.action)continue;
+   const a=p.action;
+   const base=`players/${pid}`;
+   changes[`${base}/action`]=null;changes[`${base}/lastAction`]=a.id||"unknown";
+   if(a.round!==cur.round||p.stood||!['hit','stand'].includes(a.kind))continue;
+   if(a.kind==='hit'&&d.length){p.hand=[...(p.hand||[]),d.pop()];changes[`${base}/hand`]=p.hand}
+   if(a.kind==='stand'||score(p.hand||[])>21||d.length===0){p.stood=true;changes[`${base}/stood`]=true}
+  }
+  let dealer=[...(cur.dealer||[])];
+  if(active.length&&active.every(([,p])=>p.stood)){
+   while(score(dealer)<17&&d.length)dealer.push(d.pop());
+   const ds=score(dealer);
+   for(const[pid,p]of active){const s=score(p.hand||[]);changes[`players/${pid}/result`]=s>21?'Bust':ds>21||s>ds?'Win':s===ds?'Push':'Lose'}
+   Object.assign(changes,{phase:'finished',dealer,message:`Dealer has ${ds}. Round finished.`})
+  }
+  if(Object.keys(changes).length){changes.deck=d;await update(path(),changes)}
+ }catch(e){fail(e)}finally{processing=false}
+}
+$('codeInput').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,6);
+$('create').onclick=()=>enter(true);$('join').onclick=()=>enter(false);$('start').onclick=start;$('hit').onclick=()=>act(true);$('stand').onclick=()=>act(false);$('newRound').onclick=start;
+</script></body></html>

@@ -61,6 +61,7 @@
 
   const originalUpdateTimer=updateTimer;
   updateTimer=function(){
+    if(pendingWrite||actionBusy)return;
     if(state.phase==='playing'){
       const current=players().find(([,p])=>p.seat===state.turnSeat);
       const p=current?.[1];

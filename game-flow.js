@@ -1,17 +1,19 @@
-import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
-import { getDatabase, ref, update, onValue } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
+import { initializeApp, getApps } from './room-database.js?v=20261231-rooms3';
+import { getDatabase, ref, update } from './room-database.js?v=20261231-rooms3';
 
-const firebaseConfig={apiKey:'AIzaSyAhQcvXPsAkc22WQmnLII17JUNnYj_oeKQ',authDomain:'skinners-bar-bingo.firebaseapp.com',databaseURL:'https://skinners-bar-bingo-default-rtdb.europe-west1.firebasedatabase.app',projectId:'skinners-bar-bingo',storageBucket:'skinners-bar-bingo.firebasestorage.app',messagingSenderId:'1033478065497',appId:'1:1033478065497:web:e7b4904fd9ef7afd171048'};
-const app=getApps().find(a=>a.options.projectId===firebaseConfig.projectId)||initializeApp(firebaseConfig,'shared-game-flow');
+const roomConfig={projectId:'skinners-bar-bingo'};
+const app=getApps().find(a=>a.options.projectId===roomConfig.projectId)||initializeApp(roomConfig,'shared-game-flow');
 const db=getDatabase(app);
 const playerId=localStorage.getItem('skinnersPlayerId');
 const $=id=>document.getElementById(id);
 let roomCode='';
-let roomUnsub=null;
 let latestRoom=null;
 let countdownTimer=null;
+let countdownStartedAt=null;
+let readyWritePending=false;
 let bypassStart=false;
 let autoStartedForRound=false;
+let autoRoundId=null;
 let countdownWritePending=false;
 
 const style=document.createElement('style');
@@ -25,12 +27,16 @@ const overlay=document.createElement('div');
 overlay.id='sharedCountdown';overlay.className='hidden';overlay.innerHTML='<div class="countdown-card"><div class="countdown-label">Eyes down in</div><div id="sharedCountdownNumber" class="countdown-number">5</div><strong>Automatic calling will begin</strong></div>';
 document.body.appendChild(overlay);
 
-function detectRoom(){
-  const code=($('roomCodeDisplay')?.textContent||$('gameRoomCode')?.textContent||'').trim();
-  if(/^\d{4}$/.test(code)&&code!==roomCode){roomCode=code;subscribeRoom();}
-}
-setInterval(detectRoom,400);
-
+document.addEventListener('bingo:room',e=>{
+ const detail=e.detail;
+ if(!detail?.room||!/^[A-HJ-NP-Z2-9]{6}$/.test(detail.code))return;
+ if(detail.code!==roomCode){roomCode=detail.code;countdownStartedAt=null;autoStartedForRound=false;autoRoundId=null;}
+ latestRoom=detail.room;
+ renderReadyState();
+ maybeStartCountdown(latestRoom).catch(()=>{});
+ syncCountdown();
+ syncAutoStart();
+});
 function humanPlayers(room){return Object.entries(room.players||{}).filter(([,p])=>p.connected&&!p.computer);}
 function allHumansReady(room){const humans=humanPlayers(room);return humans.length>0&&humans.every(([,p])=>p.ready===true);}
 
@@ -40,25 +46,13 @@ async function maybeStartCountdown(room){
   try{await update(ref(db,`rooms/${roomCode}`),{startCountdownAt:Date.now()+5000,announcement:'All players ready — eyes down in 5!'});}finally{countdownWritePending=false;}
 }
 
-function subscribeRoom(){
-  roomUnsub?.();
-  roomUnsub=onValue(ref(db,`rooms/${roomCode}`),snap=>{
-    if(!snap.exists())return;
-    latestRoom=snap.val();
-    renderReadyState();
-    maybeStartCountdown(latestRoom);
-    syncCountdown();
-    syncAutoStart();
-  });
-}
-
 async function toggleReady(){
-  if(!roomCode||!playerId||!latestRoom||latestRoom.phase!=='lobby'||latestRoom.startCountdownAt)return;
-  const mine=latestRoom.players?.[playerId];
-  if(!mine)return;
-  await update(ref(db,`rooms/${roomCode}/players/${playerId}`),{ready:!mine.ready});
+ if(!roomCode||!playerId||!latestRoom||latestRoom.phase!=='lobby'||latestRoom.startCountdownAt||readyWritePending)return;
+ const mine=latestRoom.players?.[playerId];if(!mine)return;
+ readyWritePending=true;
+ try{await update(ref(db,`rooms/${roomCode}/players/${playerId}`),{ready:!mine.ready});}
+ finally{readyWritePending=false;}
 }
-
 function renderReadyState(){
   const room=latestRoom;if(!room)return;
   const btn=$('startGameBtn'),wait=$('waitingMessage'),list=$('playerList');
@@ -84,14 +78,15 @@ function renderReadyState(){
 
 function syncCountdown(){
   const room=latestRoom;
-  if(!room?.startCountdownAt||room.phase!=='lobby'){overlay.classList.add('hidden');clearInterval(countdownTimer);countdownTimer=null;return;}
+  if(!room?.startCountdownAt||room.phase!=='lobby'){overlay.classList.add('hidden');clearInterval(countdownTimer);countdownTimer=null;countdownStartedAt=null;return;}
   overlay.classList.remove('hidden');
   const tick=()=>{
     const remaining=Math.max(0,Math.ceil((room.startCountdownAt-Date.now())/1000));
     $('sharedCountdownNumber').textContent=remaining||'GO!';
     if(remaining<=0){
       clearInterval(countdownTimer);countdownTimer=null;
-      if(room.hostId===playerId){
+      if(room.hostId===playerId&&countdownStartedAt!==room.startCountdownAt){
+        countdownStartedAt=room.startCountdownAt;
         const startBtn=$('startGameBtn');
         if(startBtn){
           bypassStart=true;
@@ -103,24 +98,29 @@ function syncCountdown(){
     }
   };
   tick();
-  if(!countdownTimer)countdownTimer=setInterval(tick,200);
+  if(!countdownTimer&&room.startCountdownAt>Date.now())countdownTimer=setInterval(tick,200);
 }
 
+document.addEventListener('bingo:start-failed',()=>{
+  countdownStartedAt=null;
+  if(latestRoom?.phase==='lobby')setTimeout(syncCountdown,2000);
+});
 function syncAutoStart(){
   const room=latestRoom;
+  if(room?.roundId!==autoRoundId){autoRoundId=room?.roundId;autoStartedForRound=false;}
   if(room?.phase==='playing'&&!autoStartedForRound&&room.hostId===playerId){
     autoStartedForRound=true;
     overlay.classList.add('hidden');
     setTimeout(()=>{const btn=$('autoCallBtn');if(btn&&btn.textContent!=='Pause Game')btn.click();},500);
   }
-  if(room?.phase==='lobby')autoStartedForRound=false;
+  if(room?.phase==='lobby'||room?.phase==='finished')autoStartedForRound=false;
 }
 
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('#startGameBtn');
   if(!btn||bypassStart)return;
   if(latestRoom?.phase==='lobby'){
-    e.preventDefault();e.stopImmediatePropagation();toggleReady();
+    e.preventDefault();e.stopImmediatePropagation();toggleReady().catch(()=>{});
   }
 },true);
 
