@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/solitaire.html",
+  "name": "Solitaire",
+  "short_name": "Solitaire",
+  "description": "Classic Klondike card game",
+  "start_url": "../solitaire.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#267157",
+  "icons": [
+    {
+      "src": "../icons/solitaire-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/solitaire-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

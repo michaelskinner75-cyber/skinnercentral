@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/darts.html",
+  "name": "Darts",
+  "short_name": "Darts",
+  "description": "301, 501, 701, Killer and scoring",
+  "start_url": "../darts.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#176B64",
+  "icons": [
+    {
+      "src": "../icons/darts-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/darts-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

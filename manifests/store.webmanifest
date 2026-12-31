@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/index.html",
+  "name": "Skinner's Apps",
+  "short_name": "Skinner's Apps",
+  "description": "Your own personal app store",
+  "start_url": "../index.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#2849B9",
+  "icons": [
+    {
+      "src": "../icons/store-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/store-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

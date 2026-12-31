@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/bingo.html",
+  "name": "Bingo",
+  "short_name": "Bingo",
+  "description": "90-ball bingo, solo or with friends",
+  "start_url": "../bingo.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#A92A74",
+  "icons": [
+    {
+      "src": "../icons/bingo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/bingo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

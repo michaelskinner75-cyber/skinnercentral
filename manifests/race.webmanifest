@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/horse-race.html",
+  "name": "Race Night",
+  "short_name": "Race Night",
+  "description": "Custom racers and friendly races",
+  "start_url": "../horse-race.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#48692F",
+  "icons": [
+    {
+      "src": "../icons/race-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/race-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

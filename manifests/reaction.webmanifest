@@ -1,0 +1,25 @@
+{
+  "id": "/skinnercentral/reaction-game.html",
+  "name": "Reaction Game",
+  "short_name": "Reaction Game",
+  "description": "Test your reaction speed",
+  "start_url": "../reaction-game.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0c1120",
+  "theme_color": "#B5750C",
+  "icons": [
+    {
+      "src": "../icons/reaction-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/reaction-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
