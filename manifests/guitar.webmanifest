@@ -1,0 +1,12 @@
+{
+  "id":"/skinnercentral/guitar.html",
+  "name":"Guitar Practice",
+  "short_name":"Guitar",
+  "description":"Playable guitar, chord shapes and strumming practice",
+  "start_url":"../guitar.html",
+  "scope":"../",
+  "display":"standalone",
+  "background_color":"#100e0d",
+  "theme_color":"#15100e",
+  "icons":[{"src":"../icons/guitar-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"../icons/guitar-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]
+}
