@@ -15,10 +15,42 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Deal or No Deal">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+<style>
+[hidden]{display:none!important}.deal-mode{padding:clamp(16px,4vw,28px);max-width:640px;margin:16px auto;text-align:center}.deal-mode h2,.deal-room h2{color:var(--gold);margin:0 0 8px}.deal-mode p,.deal-room p{color:var(--muted);line-height:1.45}.deal-mode-buttons{display:grid;gap:12px;margin-top:18px}.deal-mode-buttons button{width:100%}.deal-mode .primary small{display:block;font-size:.78rem;font-weight:600;margin-top:4px}.deal-room{max-width:620px;margin:0 auto;padding:18px;text-align:center}.deal-room label{display:block;text-align:left;font-weight:750;margin:14px 0 6px}.deal-room input{width:100%;min-height:48px;border-radius:12px;background:#0c080b;border:1px solid #ffffff37;color:#fff;padding:12px;font:inherit}.deal-room .primary,.deal-room .restart{width:100%;margin-top:10px}.room-code-big{font-size:clamp(2rem,9vw,3.8rem);font-weight:950;letter-spacing:.12em;color:var(--gold);margin:12px 0;overflow-wrap:anywhere}.deal-divider{margin:22px 0 2px;color:var(--muted);font-size:.85rem}.deal-connection{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px;font-size:.84rem;color:var(--muted)}.deal-connection button{min-height:38px;padding:8px 12px;font-size:.8rem}.deal-scores{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 12px}.deal-score{min-width:0;padding:13px 12px;background:#241018;border:1px solid #ffffff20;border-radius:18px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.deal-score.mine{border-color:#ffd45c;background:linear-gradient(130deg,#6d3b0c60,#241018)}.deal-score strong{font-size:.95rem}.deal-score small{font-size:.7rem;color:var(--muted)}.deal-score b{font-size:clamp(1.2rem,4vw,1.9rem);color:var(--gold)}.deal-score span{font-size:.78rem;color:#fff}.deal-history{display:flex;gap:4px;flex-wrap:wrap}.deal-history small{background:#ffffff12;padding:3px 5px;border-radius:5px}.deal-match-head{text-align:center;padding:13px;margin-bottom:12px}.deal-match-head h2{margin:3px 0 5px;font-size:clamp(1.3rem,4vw,2rem);color:var(--gold)}.deal-match-head p{margin:3px;color:var(--muted);font-size:.88rem}.deal-shared{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;margin-bottom:12px;text-align:left}.deal-shared .case{width:86px;height:60px;min-height:60px;flex:none;margin-top:7px}.deal-shared b{display:block;font-size:1.1rem;color:var(--gold)}.deal-shared small{color:var(--muted)}.deal-multi-grid{display:grid;grid-template-columns:minmax(110px,160px) minmax(0,1fr) minmax(110px,160px);gap:12px;align-items:start}.deal-multi-grid .case:disabled:not(.opened){opacity:.68;cursor:default;transform:none}.deal-multi-grid .case.opened{font-size:clamp(.68rem,2vw,1rem);overflow:hidden}.deal-multi-offer,.deal-round-result{padding:18px;text-align:center;margin:0 0 14px;border:1px solid var(--gold)}.deal-multi-offer h2,.deal-round-result h2{margin:4px 0;color:var(--gold)}.deal-multi-offer .amount{margin:6px 0 13px;font-size:clamp(2.0rem,9vw,4rem)}.deal-multi-offer p,.deal-round-result p{color:var(--muted);font-size:.88rem}.offer-actions button:disabled{opacity:.4;cursor:default}.deal-round-result .primary{width:min(100%,330px)}.deal-multi-game-label{font-size:.74rem;letter-spacing:1px;color:var(--gold);font-weight:900}.deal-menu-link{margin:0 0 10px}.deal-multi-grid .boxes{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:790px){.deal-multi-grid{grid-template-columns:1fr}.deal-multi-grid .centre{order:1}.deal-multi-grid .money-board{order:2;grid-template-columns:repeat(6,minmax(0,1fr))}}@media(max-width:480px){.deal-multi-grid .boxes{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.deal-multi-grid .case{min-height:50px}.deal-multi-grid .money-board{grid-template-columns:repeat(4,minmax(0,1fr))}.deal-score{padding:9px}.deal-multi-offer .offer-actions{grid-template-columns:1fr 1fr}.deal-room{padding:14px}}
+</style>
 </head>
 <body>
 <div class="app">
 <header class="topbar"><div class="logo">SB</div><div class="title"><small>Skinners Bar Games</small><h1>Deal or No Deal</h1></div><a class="home" href="index.html">🏠 Home</a></header>
+
+<section id="dealModes" class="deal-mode panel">
+  <h2>Choose how to play</h2><p>One box. One banker. How much will you take home?</p>
+  <div class="deal-mode-buttons"><button id="dealChooseSolo" class="primary" type="button">Single Player<small>Classic Deal or No Deal</small></button>
+  <button id="dealChooseMultiplayer" class="primary" type="button">Two Players · Online<small>3-game match on separate devices</small></button></div>
+  <p style="font-size:.75rem">Virtual money only. No real money or prizes.</p>
+</section>
+<section id="dealOnline" hidden>
+  <div id="dealRoomSetup" class="deal-room panel">
+    <h2>Play against a friend</h2><p>One shared box is chosen at random. Take turns opening boxes, make your own banker decisions and bank the biggest total across three games.</p>
+    <label for="dealPlayerName">Your name</label><input id="dealPlayerName" maxlength="24" placeholder="Your name" autocomplete="nickname">
+    <button id="dealCreateRoom" class="primary" type="button">Create Room</button>
+    <div class="deal-divider">Or join a friend's room</div><label for="dealJoinCode">Room code</label><input id="dealJoinCode" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="dealJoinRoom" class="primary" type="button">Join Room</button><p id="dealRoomStatus" role="status" aria-live="polite"></p>
+    <button id="dealBackModes" class="restart" type="button">Back to game modes</button>
+  </div>
+  <div id="dealRoomWaiting" class="deal-room panel" hidden><h2>Multiplayer room</h2><div id="dealRoomCode" class="room-code-big"></div><p id="dealWaitingMessage" role="status" aria-live="polite"></p><button id="dealCopyRoom" class="primary" type="button">Copy room code</button><button id="dealCancelWaiting" class="restart" type="button">Cancel</button></div>
+  <section id="dealMatchBoard" hidden>
+    <div class="deal-connection"><span id="dealConnection" role="status"></span><button id="dealLeaveMatch" class="restart" type="button">Leave match</button></div>
+    <div id="dealScores" class="deal-scores"></div>
+    <section class="deal-match-head panel"><div id="dealGameProgress" class="deal-multi-game-label"></div><h2 id="dealTurn" aria-live="polite"></h2><p id="dealMultiMessage"></p><p id="dealBoxesLeft"></p></section>
+    <section id="dealMultiOffer" class="panel deal-multi-offer" hidden><div class="phone">☎️</div><h2>The Banker's offer</h2><div id="dealCommonOffer" class="amount"></div><p id="dealOfferStatus" role="status"></p><div class="offer-actions"><button id="dealMultiDeal" class="deal" type="button">DEAL</button><button id="dealMultiNoDeal" class="no-deal" type="button">NO DEAL</button></div></section>
+    <section id="dealRoundResult" class="panel deal-round-result" hidden><h2 id="dealResultTitle"></h2><p id="dealResultMessage"></p><button id="dealNextGame" class="primary" type="button">Next game</button><p id="dealGuestWait"></p></section>
+    <div class="deal-multi-grid"><div id="dealMultiLow" class="money-board panel"></div><main class="centre"><div class="deal-shared panel"><button id="dealSharedBox" class="case chosen" disabled></button><div><b>Our shared box</b><small id="dealSharedValue"></small></div></div><div id="dealMultiBoxes" class="boxes"></div></main><div id="dealMultiHigh" class="money-board panel right-board"></div></div>
+  </section>
+</section>
+<div id="soloDealView" hidden>
+<div class="deal-menu-link"><a href="deal-or-no-deal.html" class="home">← Game modes</a></div>
 <section class="status panel"><h2 id="headline">Choose your box</h2><p id="instruction">Pick the box you want to keep until the end.</p></section>
 <div class="game">
 <div id="leftMoney" class="money-board panel"></div>
@@ -28,6 +60,7 @@
 <section class="controls panel"><div id="message" class="message">Choose one box to keep.</div><div id="roundInfo" class="round-info"></div><button id="restart" class="restart" hidden>Play Again</button></section>
 </main>
 <div id="rightMoney" class="money-board panel right-board"></div>
+</div>
 </div>
 </div>
 <div id="offer" class="offer hidden"><div class="offer-card panel"><div class="phone">☎️</div><h2>The Banker is calling…</h2><p>The offer is</p><div id="offerAmount" class="amount">£0</div><div class="offer-actions"><button id="deal" class="deal">DEAL</button><button id="noDeal" class="no-deal">NO DEAL</button></div></div></div>
@@ -52,5 +85,7 @@ $('deal').onclick=()=>finish(`You accepted the Banker's offer of ${money(offer)}
 function init(){values=shuffle([...amounts]);opened=new Set();chosen=null;round=0;toOpen=0;offer=0;ended=false;$('playerPanel').hidden=true;$('restart').hidden=true;$('offer').classList.add('hidden');$('headline').textContent='Choose your box';$('instruction').textContent='Pick the box you want to keep until the end.';$('message').textContent='Choose one box to keep.';$('roundInfo').textContent='';update()}
 init();
 </script>
+<script src="deal-match-engine.js?v=20261231-2"></script>
+<script src="deal-multiplayer.js?v=20261231-2"></script>
 </body>
 </html>
