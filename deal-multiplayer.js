@@ -10,7 +10,7 @@ function show(el,visible){el.hidden=!visible}
 function status(s){text('dealRoomStatus',s)}
 function shutdown(){
  if(timer)clearTimeout(timer);timer=null;generation++;connected=false;pending=false;
- role=null;code='';session='';view=null;
+ role=null;code='';session='';view=null;document.body.classList.remove('deal-paused');
 }
 async function request(path,body,auth=''){
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
@@ -78,7 +78,7 @@ async function startRoom(asHost){
  shutdown();role=asHost?0:1;code=asHost?'':entered;const current=generation;
  waitFor(asHost?'Creating room…':'Joining room…');
  try{
-  const r=await request(asHost?'/create':'/join',{name:name(),...(asHost?{}:{code})});
+  const r=await request(asHost?'/create':'/join',{name:name(),pauseVersion:2,...(asHost?{}:{code})});
   if(current!==generation)return;
   role=r.role;code=r.code;session=r.token;saveSession();
   if(r.state)absorb(r.state);else waitFor('Room created. Give your friend the code. Waiting for them to join…');
@@ -106,6 +106,8 @@ function scores(){
   const history=entry('div','deal-history');p.history.forEach((a,n)=>history.append(entry('small','','G'+(n+1)+': '+E.money(a))));card.append(history);wrap.append(card);
  });
 }
+function winner(players,key){return players[0][key]===players[1][key]?null:players[0][key]>players[1][key]?0:1}
+function drawReady(id,acks){const el=$(id);el.replaceChildren();view.players.forEach((p,i)=>el.append(entry('span','pause-player'+(acks[i]?' ready':''),(acks[i]?'✓ ':'○ ')+p.name+' · '+(acks[i]?'Ready':'Waiting'))))}
 function render(){
  if(!view)return;
  show(setup,false);show(waiting,false);show(board,true);
@@ -114,7 +116,7 @@ function render(){
  text('dealSharedBox',view.box);text('dealSharedValue',view.boxValue===null?'Mystery value':E.money(view.boxValue));
  const wrap=$('dealMultiBoxes');wrap.replaceChildren();
  const myTurn=connected&&!pending&&view.phase==='opening'&&view.turn===role;
- text('dealTurn',view.phase==='opening'?myTurn?'Your turn — choose a box':view.players[view.turn].name+' is opening a box':view.phase==='offer'?'The Banker is calling…':view.phase==='matchEnd'?'Match complete':'Game complete');
+ text('dealTurn',view.phase==='opening'?myTurn?'Your turn — choose a box':view.players[view.turn].name+' is opening a box':view.phase==='offer'?'The Banker is calling…':view.phase==='dealPause'?'DEAL accepted!':view.phase==='matchEnd'?'Match complete':'Game complete');
  text('dealMultiMessage',view.lastOpened&&view.phase==='opening'?'Box '+view.lastOpened.box+' contained '+E.money(view.lastOpened.value):view.message);
  text('dealBoxesLeft',view.phase==='opening'?view.toOpen+' box'+(view.toOpen===1?'':'es')+' until the next offer':'');
  for(let n=1;n<=22;n++){
@@ -130,13 +132,39 @@ function render(){
   $('dealMultiDeal').disabled=!can;$('dealMultiNoDeal').disabled=!can;
   text('dealOfferStatus',p.winnings!==null?'You banked '+E.money(p.winnings)+'. Waiting for the other player.':p.decision==='no-deal'?'You said NO DEAL. Waiting for the other player.':pending?'Sending your decision…':'Both players receive this same offer. Choose independently.');
  }
+ const paused=view.phase==='dealPause'&&!!view.pause;
+ show($('dealAcceptedPause'),paused);
+ if(paused){
+  const pause=view.pause,accepted=view.players[pause.player],other=view.players[1-pause.player];
+  text('dealPauseKicker','GAME '+view.game+' · BANKER DECISION');
+  text('dealPauseTitle','DEAL!');
+  text('dealPausePerson',pause.player===role?'You accepted the Banker’s offer!':accepted.name+' accepted the Banker’s offer!');
+  text('dealPauseAmount',E.money(pause.amount));
+  text('dealPauseMessage',accepted.name+' has banked this amount.'+(other.winnings===null?' '+other.name+' can still play on.':' Both players have now accepted.'));
+  drawReady('dealPausePlayers',pause.acks);
+  $('dealContinue').disabled=!connected||pending||pause.acks[role];
+  text('dealContinue',pause.acks[role]?'Ready ✓':'Continue');
+  text('dealPauseWaiting',!connected?'Reconnecting…':pause.acks[role]?'Waiting for '+view.players[1-role].name+' to continue…':'Both players must continue before play resumes.');
+ }
  const finished=['gameEnd','matchEnd'].includes(view.phase);show($('dealRoundResult'),finished);
  if(finished){
-  const final=view.phase==='matchEnd',p=view.players;let title=final?p[0].total===p[1].total?'It’s a draw!':(p[0].total>p[1].total?p[0].name:p[1].name)+' wins the match!':'Game '+view.game+' complete';
-  text('dealResultTitle',title);text('dealResultMessage','Shared Box '+view.box+' held '+E.money(view.boxValue)+'. '+p.map(x=>x.name+': '+E.money(x.winnings)).join(' · '));
-  show($('dealNextGame'),role===0);$('dealNextGame').disabled=!connected; text('dealNextGame',final?'Play another three games':'Start next game');
-  text('dealGuestWait',role===1?final?'The host can start a new match.':'Waiting for the host to start the next game.':'');
+  const final=view.phase==='matchEnd',p=view.players,roundWin=winner(p,'winnings'),matchWin=winner(p,'total'),winning=final?matchWin:roundWin;
+  text('dealResultKicker',final?'MATCH COMPLETE · 3 OF 3':'GAME '+view.game+' OF 3 · RESULT');
+  text('dealResultTitle',winning===null?(final?'Match drawn!':'Game drawn!'):p[winning].name+(final?' wins the match!':' wins Game '+view.game+'!'));
+  text('dealResultMessage',final?'Game 3: '+(roundWin===null?'Draw':p[roundWin].name+' won')+' · Shared Box '+view.box+' held '+E.money(view.boxValue):'Shared Box '+view.box+' held '+E.money(view.boxValue)+'.');
+  const results=$('dealResultScores');results.replaceChildren();
+  p.forEach((player,i)=>{const tile=entry('div','result-score'+(i===winning?' winner':''));tile.append(entry('strong','',player.name+(i===role?' (you)':'')),entry('small','','Game '+view.game),entry('b','',E.money(player.winnings)),entry('small','','Match total'),entry('b','',E.money(player.total)));results.append(tile)});
+  text('dealResultLeader',final?(matchWin===null?'Both players finished level.':'🏆 Overall winner: '+p[matchWin].name):matchWin===null?'Match totals are tied.':p[matchWin].name+' leads the match.');
+  const gated=Array.isArray(view.roundAck),ready=gated&&view.roundAck.every(Boolean);
+  show($('dealResultReady'),gated);if(gated)drawReady('dealResultReady',view.roundAck);
+  show($('dealRoundContinue'),gated&&!ready);$('dealRoundContinue').disabled=!connected||pending||!!view.roundAck?.[role];
+  text('dealRoundContinue',view.roundAck?.[role]?'Ready ✓':final?'Acknowledge result':'Ready for next game');
+  show($('dealNextGame'),role===0&&(!gated||ready));$('dealNextGame').disabled=!connected||pending;
+  text('dealNextGame',final?'Start another match':'Start Game '+(view.game+1));
+  text('dealGuestWait',!connected?'Reconnecting…':gated&&!ready?(view.roundAck[role]?'Waiting for '+p[1-role].name+' to acknowledge the result.':'Review the result, then tap Ready. Both players must acknowledge.'):(role===1?'Waiting for the host to '+(final?'start a new match.':'start the next game.'):'Both players are ready. Start when you want.'));
  }
+ document.body.classList.toggle('deal-paused',paused||finished);
+
 }
 $('dealChooseSolo').addEventListener('click',()=>{show(modes,false);show(solo,true);show(online,false)});
 $('dealChooseMultiplayer').addEventListener('click',()=>showSetup());
@@ -147,6 +175,7 @@ $('dealCopyRoom').addEventListener('click',async()=>{try{await navigator.clipboa
 $('dealCancelWaiting').addEventListener('click',leave);
 $('dealLeaveMatch').addEventListener('click',()=>{if(confirm('Leave this match? Progress will be lost for both players.'))leave()});
 $('dealMultiDeal').addEventListener('click',()=>action('decision',{choice:'deal'}));$('dealMultiNoDeal').addEventListener('click',()=>action('decision',{choice:'no-deal'}));
+$('dealContinue').addEventListener('click',()=>action('ackDeal'));$('dealRoundContinue').addEventListener('click',()=>action('ackResult'));
 $('dealNextGame').addEventListener('click',()=>action(view.phase==='matchEnd'?'rematch':'next'));
 try{
  const previous=JSON.parse(sessionStorage.getItem('skinner-deal-room')||'null');
