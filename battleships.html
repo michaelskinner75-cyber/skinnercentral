@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071c2b">
 <title>Skinners Bar Battleships</title>
-<link rel="stylesheet" href="battleships.css?v=20270101">
+<link rel="stylesheet" href="battleships.css?v=20270101-turns">
 <link rel="manifest" href="manifests/battleships.webmanifest">
 <link rel="apple-touch-icon" href="icons/battleships-192.png">
 <link rel="icon" type="image/png" href="icons/battleships-192.png">
@@ -26,8 +26,8 @@
 <p id="setupStatus" class="status" role="status"></p>
 </section>
 <section id="game" class="hidden">
-<div class="hud panel"><div><small id="phaseLabel">FLEET SETUP</small><strong id="turnText">Prepare your fleet</strong></div><div class="room-group"><small>ROOM</small><div><strong id="hudRoom">SOLO</strong><button id="copyCode" class="tiny-button hidden" aria-label="Copy room code">Copy</button></div></div></div>
-<div id="message" class="message" role="status" aria-live="polite"></div>
+<div class="hud panel" role="status" aria-live="polite"><div class="turn-summary"><span id="turnIcon" class="turn-icon" aria-hidden="true">⚓</span><div><small id="phaseLabel">FLEET SETUP</small><strong id="turnText">Prepare your fleet</strong><span id="turnDetail" class="turn-detail"></span></div></div><div class="room-group"><small>ROOM</small><div><strong id="hudRoom">SOLO</strong><button id="copyCode" class="tiny-button hidden" aria-label="Copy room code">Copy</button></div></div></div>
+<div id="message" class="message" role="status" aria-live="polite"></div><div id="shotHistory" class="shot-history hidden" aria-label="Recent shots"><div id="myShotCard" class="shot-card"><small>YOUR LAST SHOT</small><strong id="myShotResult">—</strong><span id="myShotDetail">No shots yet</span></div><div id="theirShotCard" class="shot-card"><small id="theirShotLabel">OPPONENT’S LAST SHOT</small><strong id="theirShotResult">—</strong><span id="theirShotDetail">No shots yet</span></div></div>
 <div id="placementControls" class="placement-controls panel">
 <div class="step-title"><span>1</span><div><strong>Arrange your ships</strong><small>All five are already in valid positions.</small></div></div>
 <div class="action-row"><button id="randomiseShips" class="btn">Shuffle fleet</button><button id="rotateShip" class="btn">Rotate selected</button></div>
@@ -35,16 +35,16 @@
 <div class="placement-tip">Tap a ship or its name, then tap a clear square to move it.</div>
 </div>
 <nav id="boardTabs" class="board-tabs hidden" aria-label="Choose board"><button id="attackTab" class="tab selected" type="button" aria-pressed="true">🎯 Attack <span id="enemyCount">5</span></button><button id="defendTab" class="tab" type="button" aria-pressed="false">⚓ My fleet <span id="ownCount">5</span></button></nav>
-<div id="boards" class="boards">
-<section id="ownCard" class="board-card panel"><div class="board-head"><div><small>YOUR WATERS</small><h2 id="ownTitle">Your fleet</h2></div><span id="ownShipsLeft" class="badge">5 afloat</span></div><div class="board-frame"><div class="col-labels" aria-hidden="true"><i></i><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="board-row"><div class="row-labels" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div><div id="ownBoard" class="board" aria-label="Your fleet board"></div></div></div></section>
-<section id="enemyCard" class="board-card panel hidden"><div class="board-head"><div><small>ENEMY WATERS</small><h2 id="enemyTitle">Enemy fleet</h2></div><span id="enemyShipsLeft" class="badge">5 afloat</span></div><div class="board-frame"><div class="col-labels" aria-hidden="true"><i></i><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="board-row"><div class="row-labels" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div><div id="enemyBoard" class="board" aria-label="Enemy fleet board"></div></div></div></section>
+<div id="firePanel" class="fire-panel hidden"><div class="fire-caption"><small id="fireLabel">TARGET</small><strong id="selectedTarget">Choose a square</strong></div><button id="fireButton" class="btn fire-button" disabled>FIRE</button><small id="fireHelp">Tap an enemy square to aim, then FIRE.</small></div><div id="boards" class="boards">
+<section id="ownCard" class="board-card panel"><div class="board-head"><div><small>YOUR WATERS</small><h2 id="ownTitle">Your fleet</h2></div><span id="ownShipsLeft" class="badge">5 afloat</span></div><div class="board-frame"><div class="col-labels" aria-hidden="true"><i></i><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="board-row"><div class="row-labels" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div><div id="ownBoard" class="board" aria-label="Your fleet board"></div></div></div><div id="ownFleetSummary" class="fleet-summary hidden" aria-label="Your ship status"></div></section>
+<section id="enemyCard" class="board-card panel hidden"><div class="board-head"><div><small>ENEMY WATERS</small><h2 id="enemyTitle">Enemy fleet</h2></div><span id="enemyShipsLeft" class="badge">5 afloat</span></div><div class="board-frame"><div class="col-labels" aria-hidden="true"><i></i><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="board-row"><div class="row-labels" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div><div id="enemyBoard" class="board" aria-label="Enemy fleet board"></div></div></div><div id="enemyFleetSummary" class="fleet-summary" aria-label="Enemy ship status"></div></section>
 </div>
 <div id="readyPanel" class="action-panel"><button id="readyShips" class="btn primary">Ready – start battle</button></div>
-<div id="firePanel" class="action-panel hidden"><button id="fireButton" class="btn primary" disabled>Select a square to fire</button><small id="fireHelp">Choose any untried square on the attack board.</small></div>
+
 <div class="legend"><span><i class="ship-dot"></i> Ship</span><span><i class="miss-dot"></i> Miss</span><span><i class="hit-dot">×</i> Hit</span><span><i class="sunk-dot">×</i> Sunk</span></div>
 <div id="winner" class="winner hidden"><div>🏆</div><h2 id="winnerTitle">Victory!</h2><p id="winnerText"></p><button id="playAgain" class="btn primary">Play Again</button></div>
 </section>
 <footer>Created and developed by <strong>Michael Skinner</strong></footer>
 </main>
-<script src="room-store.js?v=20261231-rooms3"></script><script src="battleships.js?v=20270101"></script>
+<script src="room-store.js?v=20261231-rooms3"></script><script src="battleships.js?v=20270101-turns"></script>
 </body></html>

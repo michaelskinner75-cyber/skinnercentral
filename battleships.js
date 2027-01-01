@@ -46,7 +46,7 @@ function fire(board,index){
  return{hit:!!ship,sunk:ship?sunk(ship):false,shipIndex:ship?board.ships.indexOf(ship):-1}
 }
 function placementPlayer(name,id=playerId){return{id,name,board:randomBoard(),ready:false}}
-function initial(players){return{phase:'placement',turn:'p1',players,winner:'',lastEvent:''}}
+function initial(players){return{phase:'placement',turn:'p1',players,winner:'',lastEvent:'',lastShots:{}}}
 function resetUI(){selectedShip=0;target=null;activeBoard='enemy';notice='';lastPhase='';clearInterval(poll)}
 function showGame(){$('setup').classList.add('hidden');$('game').classList.remove('hidden')}
 async function reserve(){for(let i=0;i<30;i++){const c=RoomStore.roomCode();if(!await getRoom(c))return c}throw Error('Could not create a room.')}
@@ -152,21 +152,33 @@ function fleetStatus(board){
  const el=$('fleetStatus');el.replaceChildren();
  board.ships.forEach((ship,i)=>{const b=document.createElement('button');b.type='button';b.className='fleet-chip'+(selectedShip===i?' selected':'');b.setAttribute('aria-pressed',String(selectedShip===i));b.innerHTML=`<strong>${shipNames[i]}</strong>${ship.cells.length} squares`;b.onclick=()=>selectShip(i);el.appendChild(b)})
 }
-function eventText(actor,targetKey,index,result){
- const actorName=state.players[actor]?.name||'Captain',victim=state.players[targetKey]?.name||'opponent';
- const ownActor=mode==='single'&&actor===myKey;
- if(result.sunk)return `${ownActor?'You':actorName} sank ${victim}'s ${shipNames[result.shipIndex]} at ${coord(index)}!`;
- return `${ownActor?'You':actorName} fired at ${coord(index)}: ${result.hit?'direct hit!':'miss.'}`
+function turnAfterShot(actor,result){return result.hit?actor:actor==='p1'?'p2':'p1'}
+function recordShot(actor,key,index,result){
+ const shot={actor,target:key,index,hit:result.hit,sunk:result.sunk,shipIndex:result.shipIndex};
+ state.lastShot=shot;state.lastShots=state.lastShots||{};state.lastShots[actor]=shot;
+ const name=state.players[actor]?.name||'Captain',where=coord(index);
+ state.lastEvent=result.sunk?name+' sank '+shipNames[result.shipIndex]+' at '+where+'!':name+' fired at '+where+': '+(result.hit?'HIT!':'MISS.');
+ return shot
+}
+function drawShotCard(prefix,actor){
+ const shot=state.lastShots?.[actor]||(state.lastShot?.actor===actor?state.lastShot:null),card=$(prefix+'ShotCard');
+ card.classList.toggle('is-hit',!!shot?.hit&&!shot?.sunk);card.classList.toggle('is-sunk',!!shot?.sunk);card.classList.toggle('is-miss',!!shot&&!shot.hit);
+ $(prefix+'ShotResult').textContent=!shot?'—':shot.sunk?'🚢 SUNK!':shot.hit?'💥 HIT!':'○ MISS';
+ $(prefix+'ShotDetail').textContent=!shot?'No shots yet':coord(shot.index)+(shot.sunk?' · '+(shipNames[shot.shipIndex]||'Ship'):'')
+}
+function drawFleetSummary(id,board){
+ const el=$(id);el.replaceChildren();
+ board.ships.forEach((ship,i)=>{const dead=sunk(ship),chip=document.createElement('div');chip.className='ship-status'+(dead?' destroyed':'');const title=document.createElement('strong');title.textContent=shipNames[i];const value=document.createElement('span');value.textContent=dead?'✕ SUNK':ship.cells.length+' squares';chip.append(title,value);el.appendChild(chip)})
 }
 async function shoot(index){
  if(actionBusy||state.phase!=='playing'||state.turn!==myKey||!Number.isInteger(index))return;
  actionBusy=true;
  try{
   const key=enemyKey(),enemy=structuredClone(opponent().board),result=fire(enemy,index);if(!result)return;
-  state.players[key].board=enemy;state.lastEvent=eventText(myKey,key,index,result);state.lastShot={actor:myKey,target:key,index,hit:result.hit,sunk:result.sunk};target=null;notice='';
-  if(allSunk(enemy)){state.phase='finished';state.winner=myKey}else state.turn=key;
-  if(mode==='multi')await patch({phase:state.phase,turn:state.turn,winner:state.winner||'',lastEvent:state.lastEvent,lastShot:state.lastShot,[`players/${key}/board`]:enemy});
-  render();if(mode==='single'&&state.phase==='playing')setTimeout(botTurn,850)
+  state.players[key].board=enemy;recordShot(myKey,key,index,result);target=null;notice='';
+  if(allSunk(enemy)){state.phase='finished';state.winner=myKey}else state.turn=turnAfterShot(myKey,result);
+  if(mode==='multi')await patch({phase:state.phase,turn:state.turn,winner:state.winner||'',lastEvent:state.lastEvent,lastShot:state.lastShot,[`lastShots/${myKey}`]:state.lastShot,[`players/${key}/board`]:enemy});
+  render();if(mode==='single'&&state.phase==='playing'&&state.turn==='p2')setTimeout(botTurn,1200)
  }catch{message('Could not fire. Reconnecting…')}
  finally{actionBusy=false;render()}
 }
@@ -174,8 +186,8 @@ function botTurn(){
  if(botBusy||state.turn!=='p2'||state.phase!=='playing')return;botBusy=true;
  const board=state.players.p1.board,choices=[];for(let i=0;i<size*size;i++)if(!board.shots.includes(i))choices.push(i);
  const index=choices[Math.floor(Math.random()*choices.length)],result=fire(board,index);if(!result){botBusy=false;return}
- state.lastEvent=eventText('p2','p1',index,result);state.lastShot={actor:'p2',target:'p1',index,hit:result.hit,sunk:result.sunk};
- if(allSunk(board)){state.phase='finished';state.winner='p2'}else state.turn='p1';botBusy=false;render()
+ recordShot('p2','p1',index,result);
+ if(allSunk(board)){state.phase='finished';state.winner='p2'}else state.turn=turnAfterShot('p2',result);botBusy=false;render();if(state.phase==='playing'&&state.turn==='p2')setTimeout(botTurn,1200)
 }
 function chooseBoard(view){activeBoard=view;render()}
 function render(){
@@ -186,7 +198,13 @@ function render(){
  if(!myTurn||!enemy||enemy.board.shots.includes(target))target=null;
  $('hudRoom').textContent=mode==='single'?'SOLO':room;$('copyCode').classList.toggle('hidden',mode!=='multi');
  $('phaseLabel').textContent=placing?'FLEET SETUP':finished?'RESULT':'BATTLE STATUS';
- $('turnText').textContent=placing?(me.ready?'Fleet ready':'Arrange your fleet'):finished?'Battle finished':myTurn?'Your turn – attack!':'Opponent’s turn';
+ const bonus=playing&&state.lastShot?.actor===state.turn&&state.lastShot?.hit;
+ $('turnText').textContent=placing?(me.ready?'Fleet ready':'Arrange your fleet'):finished?'Battle finished':myTurn?'YOUR TURN':(enemy?.name||'Opponent')+'’s TURN';
+ $('turnIcon').textContent=placing?'⚓':finished?'🏆':myTurn?'🎯':'⏳';
+ $('turnDetail').textContent=placing?(me.ready?'Waiting for the other fleet':'Ready whenever you are'):finished?'All ships sunk':myTurn?(bonus?'HIT! You earned another shot.':'Select a target and fire.'):(bonus?'They scored a hit and get another shot.':'Waiting for their shot.');
+ $('shotHistory').classList.toggle('hidden',placing);
+ if(!placing){drawShotCard('my',myKey);drawShotCard('their',enemyKey())}
+
  const hud=$('turnText').closest('.hud');hud.classList.toggle('my-turn',myTurn);hud.classList.toggle('wait-turn',playing&&!myTurn);
  $('placementControls').classList.toggle('hidden',!editable);$('readyPanel').classList.toggle('hidden',!editable);
  $('readyShips').disabled=!editable;
@@ -195,18 +213,18 @@ function render(){
  $('attackTab').classList.toggle('selected',activeBoard==='enemy');$('defendTab').classList.toggle('selected',activeBoard==='own');
  $('attackTab').setAttribute('aria-pressed',String(activeBoard==='enemy'));$('defendTab').setAttribute('aria-pressed',String(activeBoard==='own'));
  $('ownCard').classList.toggle('hidden',!placing&&!!enemy&&activeBoard==='enemy'&&!wide());$('enemyCard').classList.toggle('hidden',placing||!enemy||(activeBoard==='own'&&!wide()));
- $('ownTitle').textContent='Your fleet';$('ownShipsLeft').textContent=remaining(me.board)+' afloat';$('ownCount').textContent=remaining(me.board);
+ $('ownTitle').textContent='Your fleet';$('ownShipsLeft').textContent=remaining(me.board)+' afloat · '+(fleet.length-remaining(me.board))+' sunk';$('ownCount').textContent=remaining(me.board);$('ownFleetSummary').classList.toggle('hidden',placing);if(!placing)drawFleetSummary('ownFleetSummary',me.board)
  buildBoard('ownBoard',me.board,'own',editable,false);if(editable)fleetStatus(me.board);
- if(enemy){$('enemyTitle').textContent=enemy.name;$('enemyShipsLeft').textContent=remaining(enemy.board)+' afloat';$('enemyCount').textContent=remaining(enemy.board);if(!placing)buildBoard('enemyBoard',enemy.board,'enemy',false,myTurn&&!actionBusy)}
+ if(enemy){$('enemyTitle').textContent=enemy.name;$('enemyShipsLeft').textContent=remaining(enemy.board)+' afloat · '+(fleet.length-remaining(enemy.board))+' sunk';if(!placing)drawFleetSummary('enemyFleetSummary',enemy.board);$('enemyCount').textContent=remaining(enemy.board);if(!placing)buildBoard('enemyBoard',enemy.board,'enemy',false,myTurn&&!actionBusy)}
  $('firePanel').classList.toggle('hidden',!playing);
  const button=$('fireButton'),onAttack=activeBoard==='enemy'||wide();button.disabled=!myTurn||target===null||actionBusy||!onAttack;
- button.textContent=!myTurn?'Waiting for opponent…':!onAttack?'Switch to Attack to fire':target===null?'Select a square to fire':`Fire at ${coord(target)}`;
- $('fireHelp').textContent=myTurn?(onAttack?'Tap a square, then press Fire.':'See your ships and incoming hits here.'):'You can inspect either board while waiting.';
+ button.textContent=target!==null&&myTurn&&onAttack?'FIRE '+coord(target):'FIRE';$('fireLabel').textContent=myTurn?'TARGET':'PLEASE WAIT';$('selectedTarget').textContent=!myTurn?(enemy?.name||'Opponent')+' is firing':!onAttack?'Open Attack tab':target===null?'Choose a square':coord(target);
+ $('fireHelp').textContent=myTurn?(onAttack?'Tap an enemy square, then press FIRE. A hit earns another shot.':'See your ships and incoming hits here.'):'You can inspect either board while waiting.';
  const msg=$('message');
  let base;
  if(placing){base=me.ready?(enemy?'Fleet ready. Waiting for the other captain…':'Share your room code with a friend. Waiting to join…'):mode==='multi'&&!enemy?'Share your room code or arrange your fleet.':'Select a ship to move it, or press Ready to play.'}
- else base=state.lastEvent||(myTurn?'Pick an enemy square.':'Your opponent is choosing a square.');
- msg.textContent=notice||base;msg.classList.toggle('error',!!notice);msg.classList.toggle('hit-alert',!notice&&!!state.lastShot?.hit);msg.classList.toggle('sunk-alert',!notice&&!!state.lastShot?.sunk);
+ else base=bonus?(myTurn?'Keep firing – a hit gives you another shot!':'Opponent scored a hit. They fire again.'):(myTurn?'Choose your next target.':'Watch your fleet while you wait.');
+ msg.textContent=notice||base;msg.classList.toggle('error',!!notice);msg.classList.toggle('hit-alert',!notice&&!!state.lastShot?.hit);msg.classList.toggle('sunk-alert',false);$('enemyCard').classList.toggle('active-attack',myTurn);$('ownCard').classList.toggle('active-defend',playing&&!myTurn);
  $('winner').classList.toggle('hidden',!finished);
  if(finished){const won=state.winner===myKey;$('winnerTitle').textContent=won?'Victory!':'Fleet destroyed';$('winnerText').textContent=won?'You sank every enemy ship.':(enemy?.name||'The opponent')+' won the battle.'}
 }
