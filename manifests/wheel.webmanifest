@@ -1,7 +1,7 @@
 {
   "id": "/skinnercentral/wheel-of-fortune.html",
-  "name": "Wheel of Fortune",
-  "short_name": "Prize Wheel",
+  "name": "Spin the Wheel",
+  "short_name": "Spin the Wheel",
   "description": "Create a custom wheel",
   "start_url": "../wheel-of-fortune.html",
   "scope": "../",
